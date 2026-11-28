@@ -143,6 +143,13 @@ export function PlayerTable<T extends Row>({
                       >
                         New arrival · stays until {formatDate(p.newArrivalUntil)}
                       </span>
+                    ) : p.rumour ? (
+                      <span
+                        className={`block truncate text-[11px] italic ${p.rumour.read === 'false' ? 'text-mist-400' : 'text-sky-300'}`}
+                        title={`The Touchline: "${p.rumour.headline}". ${p.rumour.read === 'true' ? 'Your read: there’s something in it.' : p.rumour.read === 'false' ? 'Your read: nothing in it.' : 'True or not, you can’t tell yet.'}`}
+                      >
+                        Rumoured unhappy{p.rumour.read === 'true' ? ' · true' : p.rumour.read === 'false' ? ' · idle talk' : ''}
+                      </span>
                     ) : (
                       <span className="block text-[11px] text-mist-400">{p.nationality.name}</span>
                     )}

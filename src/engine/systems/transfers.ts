@@ -16,6 +16,7 @@ import { ovrAt } from './ratings';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
 import { agencyOnSignings } from './agency';
+import { unrestFeeFactor } from './unrest';
 
 const MAX_SQUAD = 32;
 
@@ -60,7 +61,7 @@ export function transferFee(state: GameState, p: Player): USD {
   if (!p.clubId) return usd(0);
   const years = contractYearsLeft(p, state.date);
   const contractPremium = years >= 3 ? 0.35 : years >= 2 ? 0.2 : years >= 1 ? 0.1 : 0;
-  return roundPrice(p.value * (1.05 + contractPremium));
+  return roundPrice(p.value * (1.05 + contractPremium) * unrestFeeFactor(p, state.date));
 }
 
 /** What a free agent expects a week: the going rate for his level, at the kind of club that level fits, in his home market. */

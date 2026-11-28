@@ -669,3 +669,14 @@ export function gossip(state: GameState): string[] {
   if (state.date - started > 45 && state.date - last > 45) out.push(`Quiet times for ${sc.name}: no signings in six weeks. A holiday, or a plan?`);
   return out.slice(0, 2);
 }
+
+/** One of your signings can't settle, and the paper has noticed. */
+export function pressOnUnsettled(state: GameState, a: { playerId: PlayerId; playerName: string; clubId: ClubId }, date: GameDate) {
+  if (!pressOpen(state)) return;
+  const club = state.clubs[a.clubId]!;
+  record(
+    state,
+    { kind: 'unsettled', speaker: reporter(state, date), role: 'reporter', quote: `${a.playerName} is struggling at ${club.name}, and the man who brought him there must be worried.`, value: -2, playerId: a.playerId, clubId: a.clubId },
+    date,
+  );
+}

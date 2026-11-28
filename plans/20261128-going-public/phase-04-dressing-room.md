@@ -42,3 +42,18 @@ while it lasts).
 - Idle stories have no effect; "your read" appears only with knowledge level 3 or better, or a contact at the club.
 - A bust-up reveals the hothead trait.
 - Balance: the bot doesn't read the paper, but AI transfers do see the fee drop. Money within 5% on the three seeds.
+
+## Done 2026-11-28
+- Built as planned. Each Monday: 1–3 true stories (your unsettled signings and your clubs first) and one idle story
+  for every two, across your home leagues and your clubs' leagues.
+- True "frozen out", "bust-up" and "new broom" stories make the player 15% cheaper and readier to move for 8 weeks
+  (+0.6 on his decision); a mercenary's "better deal" story only makes him readier (+0.5), not cheaper. A bust-up
+  reveals the hothead trait. A "can't settle" story about one of yours costs 2 press if you're open.
+- The mercenary's higher wage demand isn't modelled: the story says the money will talk, and the decision bonus stands
+  in for it.
+- Your read shows when you know the player (your own knowledge 50 or more) or the club's coach (rapport 30 or more).
+  Player lists tag "Rumoured unhappy", with "true" or "idle talk" when you can tell.
+- Balance: freelance unchanged on all five seeds; job 4242 and 913 unchanged, 77 $261k (its big sale drifted). Over 150
+  days in one world, 40 stories (21 true) and 17 players unhappy at the end.
+- Browser check: the Dressing room section listed three stories with your read on each; the pool tagged them. No console
+  errors. Suite: 372 passing.

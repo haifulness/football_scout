@@ -37,12 +37,13 @@ function needHeadline(n: GazetteNeed): string {
 
 type ClubId = GazetteNeed['club']['id'];
 
-type Section = 'front' | 'league' | 'market' | 'coaches' | 'you' | 'wanted';
+type Section = 'front' | 'league' | 'market' | 'coaches' | 'dressing' | 'you' | 'wanted';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'front', label: 'Front page' },
   { id: 'league', label: 'Results & table' },
   { id: 'market', label: 'Transfers' },
   { id: 'coaches', label: 'Coaches' },
+  { id: 'dressing', label: 'Dressing room' },
   { id: 'you', label: 'You in the papers' },
   { id: 'wanted', label: 'Wanted' },
 ];
@@ -104,6 +105,11 @@ export function GazetteScreen() {
         : g.pressure.length
           ? `${g.pressure.length} coaches under pressure`
           : 'Every board behind its coach',
+    },
+    {
+      id: 'dressing',
+      label: 'Dressing room',
+      teaser: g.dressingRoom[0]?.headline ?? 'All quiet in the dressing rooms',
     },
     ...(g.pressOpen
       ? [
@@ -354,6 +360,38 @@ export function GazetteScreen() {
             <p className="mt-3 text-[11px] italic text-mist-500">Not every rumour is true. The ones with money behind them usually are.</p>
           </Column>
         </div>
+      )}
+
+      {section === 'dressing' && (
+        <Column kicker="Behind closed doors" title="Trouble in the dressing room" byline={by('rumours')} wide>
+          {g.dressingRoom.length === 0 ? (
+            <Empty>Every dressing room we called was a happy one. Or so they told us.</Empty>
+          ) : (
+            <ul className="divide-y divide-white/[0.05]">
+              {g.dressingRoom.map((x, i) => (
+                <li key={i} className="flex items-start gap-3 py-3">
+                  <button onClick={() => openClub(x.club.id)} className="shrink-0">
+                    <Crest club={x.club} size={26} />
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-serif text-[17px] font-bold leading-snug text-mist-50">{x.headline}</div>
+                    <div className="mt-0.5 text-[12px] text-mist-400">{x.meaning}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-[12px]">
+                      {x.player && (
+                        <button className="flex items-center gap-1.5 text-mist-200 hover:text-grass-300" onClick={() => openPlayer(x.player!.id)}>
+                          <PosBadge pos={x.player.position} /> {x.player.name}
+                        </button>
+                      )}
+                      {x.read === 'true' && <span className="font-semibold text-good-300">Your read: there's something in it</span>}
+                      {x.read === 'false' && <span className="font-semibold text-mist-400">Your read: nothing in it</span>}
+                      {!x.read && x.kind !== 'unsettled' && x.kind !== 'board' && <span className="text-mist-500">True or not? Get to know him, or the coach, to tell.</span>}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Column>
       )}
 
       {section === 'you' && (

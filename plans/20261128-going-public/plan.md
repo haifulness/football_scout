@@ -1,6 +1,6 @@
 # Going public: the press and your rivals' mouths
 
-**Status:** proposed 2026-11-28, waiting on three decisions (below).
+**Status:** done 2026-11-28 (all four phases). The three decisions took the defaults: press questions with their effects on the buttons, "breaking the price" as a signing under 75% of value or a taken chase, and personal life as flavour only.
 
 ## Idea
 You can now choose to be open to the media. Once you are, the press writes about you, asks you questions after big

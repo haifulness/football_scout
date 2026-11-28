@@ -115,6 +115,8 @@ export interface PlayerRow {
   openDeal?: { club: string; stage: 'negotiating' | 'agreed' };
   /** He joined his club this season and won't move again before this date, short of a big step up. */
   newArrivalUntil?: GameDate;
+  /** The paper says he's unhappy at his club (true or not), and your read if you have one. */
+  rumour?: { headline: string; read?: 'true' | 'false' };
   /** When you last looked at him yourself, and how current that read is (absent: public information only). */
   seenOn?: GameDate;
   /** Whole months since you looked (0 = this month). */
@@ -1587,6 +1589,16 @@ export interface GazetteView {
   pressOpen: boolean;
   /** A line or two of gossip about your week (flavour only). */
   gossip: string[];
+  /** This week's dressing-room stories: trouble among clubs, coaches and players. */
+  dressingRoom: {
+    headline: string;
+    meaning: string;
+    kind: 'frozen' | 'bust-up' | 'new-broom' | 'board' | 'unsettled' | 'mercenary';
+    club: ClubBadge;
+    player?: { id: PlayerId; name: string; position: Position };
+    /** Your read, if you know the player or the club's coach well enough. */
+    read?: 'true' | 'false';
+  }[];
   /** The paper's own pages. */
   leagueName?: string;
   front: FrontPage;

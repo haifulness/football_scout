@@ -2,7 +2,7 @@ import type { GameDate } from '../core/calendar';
 import type { ClubId, PlayerId } from '../core/ids';
 
 /** What a story in the press is about. */
-export type PressKind = 'big-signing' | 'hit' | 'flop' | 'undercut' | 'rules' | 'client-lost' | 'season-won' | 'season-lost' | 'leak' | 'smear' | 'feud' | 'peace';
+export type PressKind = 'big-signing' | 'hit' | 'flop' | 'undercut' | 'rules' | 'client-lost' | 'season-won' | 'season-lost' | 'leak' | 'smear' | 'feud' | 'peace' | 'unsettled';
 
 /** One thing said about you in the paper. */
 export interface PressItem {

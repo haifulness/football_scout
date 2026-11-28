@@ -84,6 +84,8 @@ export interface GameState {
   hunts: Hunt[];
   /** This season's scouting events (absent in older saves until the next one is drawn). */
   events?: ScoutingEvent[];
+  /** The paper's dressing-room stories, newest first (absent in older saves). */
+  unrest?: import('./unrest').UnrestStory[];
   /** The Touchline pundit's pre-season picks for your home top flight, one set per season. */
   predictions?: Prediction[];
   /** Club presidents (filled on load for older saves). */

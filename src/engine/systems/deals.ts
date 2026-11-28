@@ -26,6 +26,7 @@ import { estimate, fog } from './knowledge';
 import { ovrAt } from './ratings';
 import { ScoutingError, addLedger } from './scouting';
 import { pressOnSigning } from './press';
+import { unrestKeenness } from './unrest';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
 import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
@@ -198,6 +199,7 @@ export function playerChance(state: GameState, deal: Deal): number {
   if (hasTrait(p, 'mercenary')) x += raise >= 1.3 ? 0.6 : -0.4;
   if (!seller) x += 0.8; // free agents want a club
   if (isNewArrival(p, state.date)) x -= 0.8; // he's only just unpacked
+  x += unrestKeenness(p, state.date); // the paper says he wants out, and it's true
   if (deal.mandateId !== undefined) x += 1; // his club is pushing him out
   else if (deal.forEmployer) x += 0.5; // his club is open to offers
   if (deal.represented) x += 0.6; // you speak for him

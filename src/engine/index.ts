@@ -151,6 +151,7 @@ import { VERDICT_LABEL, type ScoutReport, type Verdict } from './model/report';
 import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/hunts';
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
+import { dressingRoom, latestAbout, storyLine, yourRead } from './systems/unrest';
 import { ANSWERS, WARM, answerPress, gossip, makePeace, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
 import type { AnswerKey, PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
@@ -2629,6 +2630,16 @@ export class Engine {
       rumours: rumours.slice(0, 5),
       pressOpen: pressOpen(s),
       gossip: gossip(s),
+      dressingRoom: dressingRoom(s).map((x) => {
+        const p = x.playerId ? s.players[x.playerId] : undefined;
+        return {
+          ...storyLine(s, x),
+          kind: x.kind,
+          club: badge(s.clubs[x.clubId]!),
+          player: p && { id: p.id, name: `${p.firstName} ${p.lastName}`, position: p.naturalPosition },
+          read: yourRead(s, x),
+        };
+      }),
       aboutYou: (s.scout!.press?.open ? s.scout!.press.items : []).filter((i) => s.date - i.date < 7).map((i) => this.pressItemView(i, i.value)),
     };
   }
@@ -3828,6 +3839,10 @@ export class Engine {
       club: p.clubId ? badge(this.s.clubs[p.clubId]!) : undefined,
       openDeal: this.openDeal(p.id),
       newArrivalUntil: isNewArrival(p, this.s.date) ? settledOn(p) : undefined,
+      rumour: (() => {
+        const r = latestAbout(this.s, p.id);
+        return r && { headline: storyLine(this.s, r).headline, read: yourRead(this.s, r) };
+      })(),
       seenOn: seenOn(this.s, p),
       seenMonthsAgo: (() => {
         const on = seenOn(this.s, p);

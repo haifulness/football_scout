@@ -103,6 +103,8 @@ export interface Player {
   injury?: Injury;
   /** When he joined his current club via a transfer (absent = long-standing). */
   joinedOn?: GameDate;
+  /** The paper says he's unhappy, and it's true: cheaper and readier to move until then. */
+  unrest?: import('./unrest').PlayerUnrest;
   /** Settling in after a move from abroad: plays below his level, fading to nothing by `until`. */
   settling?: { since: GameDate; until: GameDate; start: number; visited?: GameDate };
   /** A big international tournament: fame raises his price and how well he is known, fading over a year. */
