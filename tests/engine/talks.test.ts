@@ -96,3 +96,57 @@ describe('talks', () => {
     expect(talkFactors(w, deal).find((f) => f.key === 'step')!.value).toBeLessThan(0);
   });
 });
+
+describe('stepping in', () => {
+  const make = (w: GameState, fromTier: number, toTier: number) => {
+    const club = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === fromTier)!;
+    const buyer = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === toTier)!;
+    const p = w.players[club.squad.find((id) => w.players[id]!.wage > 0)!]!;
+    w.scout!.rapport[p.id] = 45;
+    buyer.transferBudget = usd(50_000_000);
+    const deal = { id: 1, playerId: p.id, clubId: buyer.id, sellingClubId: club.id, position: p.naturalPosition, stage: 'negotiating', fee: usd(0), wage: usd(p.wage), wageDemand: usd(p.wage), openedOn: w.date, signOff: { by: 'coach', date: w.date }, resolvesOn: addDays(w.date, 10), log: [] } as unknown as Deal;
+    w.deals.push(deal);
+    return { deal, buyer, p };
+  };
+
+  it('asking the club to go higher lifts the wage and the odds, once, and costs goodwill with the coach', async () => {
+    const { stepIn, moveOptions } = await import('../../src/engine/systems/talks');
+    const w = setup();
+    const { deal, buyer } = make(w, 3, 2);
+    w.scout!.relationships[buyer.headCoachId] = 30;
+    const before = playerChance(w, deal);
+    expect(moveOptions(w, deal).map((m) => m.key)).toContain('raise');
+    stepIn(w, deal, 'raise');
+    expect(playerChance(w, deal)).toBeGreaterThan(before);
+    expect(w.scout!.relationships[buyer.headCoachId]).toBe(26);
+    expect(() => stepIn(w, deal, 'raise')).toThrow();
+  });
+
+  it('selling the project helps a step down; giving him time pushes the decision back', async () => {
+    const { stepIn, moveOptions } = await import('../../src/engine/systems/talks');
+    const w = setup();
+    const { deal } = make(w, 2, 4);
+    const before = playerChance(w, deal);
+    expect(moveOptions(w, deal).find((m) => m.key === 'project')!.ok).toBe(true); // he trusts you: a phone call
+    stepIn(w, deal, 'project');
+    expect(playerChance(w, deal)).toBeGreaterThan(before);
+    const decides = deal.resolvesOn!;
+    deal.moves = { ...deal.moves };
+    // Time is only offered for a loyal, settled or unknown objection; force one to test the push.
+    const { settledOn } = await import('../../src/engine/systems/transfers');
+    const p = w.players[deal.playerId]!;
+    p.joinedOn = addDays(w.date, -20);
+    expect(settledOn(p)).toBeDefined();
+    stepIn(w, deal, 'time');
+    expect(deal.resolvesOn).toBe(addDays(decides, 7));
+  });
+
+  it('walking away ends the talks with no mark against you', async () => {
+    const { stepIn } = await import('../../src/engine/systems/talks');
+    const w = setup();
+    const { deal } = make(w, 3, 2);
+    stepIn(w, deal, 'walk');
+    expect(deal.stage).toBe('collapsed');
+    expect(deal.reason).toBe('You walked away.');
+  });
+});

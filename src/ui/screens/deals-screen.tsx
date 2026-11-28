@@ -76,7 +76,9 @@ const TALK_TONE: Record<NonNullable<DealView['talks']>['status'], string> = {
 };
 
 function DealRow({ d, i }: { d: DealView; i: number }) {
-  const { navigate } = useGame();
+  const { navigate, careerAction } = useGame();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
   const cultureOf = useCultureLookup();
   const [open, setOpen] = useState(i === 0);
   return (
@@ -179,7 +181,31 @@ function DealRow({ d, i }: { d: DealView; i: number }) {
               ))}
             </ol>
           </div>
-          <div className="flex flex-col gap-2 md:w-52">
+          <div className="flex flex-col gap-2 md:w-56">
+            {d.talks && d.talks.moves.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <div className="panel-title text-[11px]">Step in</div>
+                {d.talks.moves.map((m) => (
+                  <button
+                    key={m.key}
+                    disabled={!m.ok || busy}
+                    title={m.ok ? undefined : m.reason}
+                    className={`rounded-md border px-2.5 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-45 ${m.key === 'walk' ? 'border-white/[0.06] hover:bg-white/[0.04]' : 'border-flood-400/30 bg-flood-500/[0.06] hover:bg-flood-500/[0.12]'}`}
+                    onClick={() => {
+                      setError(undefined);
+                      setBusy(true);
+                      void careerAction(() => engine.stepIntoTalks(d.id, m.key as never))
+                        .catch((e) => setError(e instanceof Error ? e.message : 'That did not work.'))
+                        .finally(() => setBusy(false));
+                    }}
+                  >
+                    <span className="block text-[12px] font-semibold text-mist-50">{m.label}</span>
+                    <span className="block text-[11px] text-mist-400">{m.ok ? m.effect : m.reason}</span>
+                  </button>
+                ))}
+                {error && <div className="text-[11px] text-alert-400">{error}</div>}
+              </div>
+            )}
             {d.player && (
               <button className="btn-ghost text-xs" onClick={() => navigate({ screen: 'player', id: d.player!.id })}>
                 {d.stage === 'negotiating' ? 'Meet him to raise the odds' : 'View player'}

@@ -629,6 +629,8 @@ export interface DealView {
     factors: { key: string; label: string; value: number }[];
     /** Reasons you can't see yet (traits you haven't uncovered). */
     hidden: number;
+    /** Ways to step in, one per problem, each once. */
+    moves: { key: 'raise' | 'project' | 'time' | 'walk' | 'promise'; label: string; effect: string; ok: boolean; reason?: string }[];
   };
 }
 

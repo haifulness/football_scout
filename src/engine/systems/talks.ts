@@ -1,10 +1,14 @@
-import type { GameDate } from '../core/calendar';
+import { addDays, formatDate, type GameDate } from '../core/calendar';
+import { formatUSD, usd } from '../core/money';
 import { clamp } from '../core/rng';
 import type { Deal } from '../model/deal';
 import type { TraitId } from '../model/player';
 import type { GameState } from '../model/world-state';
 import { hasTrait, knownTraits } from './character';
-import { isNewArrival } from './transfers';
+import { canAfford, isNewArrival } from './transfers';
+import { wageCeiling } from './deals';
+import { meetingInfo } from './fieldwork';
+import { ScoutingError } from './scouting';
 import { unrestKeenness } from './unrest';
 
 /**
@@ -22,6 +26,16 @@ export interface TalkFactor {
   /** You'd know about it (a trait you haven't uncovered is a mystery). */
   known: boolean;
 }
+
+/** What selling him the project adds to the step, and giving him time to a loyal or settled man. */
+const PROJECT_LIFT = 0.6;
+const TIME_LIFT = 0.4;
+/** Giving him time keeps talks open this much longer. */
+const TIME_DAYS = 7;
+/** Asking the club to go higher costs this with its coach. */
+const RAISE_COST = 4;
+/** He'll take a call about the project instead of a meeting once he trusts you this much. */
+const PHONE_RAPPORT = 40;
 
 /** Where the sum starts. The factors are centred so that an ordinary objection reads below zero. */
 export const TALK_BASE = 1.4;
@@ -49,16 +63,18 @@ export function talkFactors(state: GameState, deal: Deal): TalkFactor[] {
     if (Math.abs(value) > 1e-9) out.push({ key, value, label: value >= 0 ? good : bad, known });
   };
 
-  // The step: up is exciting, down is a worry (more so for an ambitious man).
-  add('step', tierGap * (tierGap > 0 ? 0.6 : 1.1) - (ambitious && tierGap < 0 ? 1 : 0), 'Excited by the step up', 'Doubts the step down');
+  const moved = deal.moves ?? {};
+  // The step: up is exciting, down is a worry (more so for an ambitious man). You can sell him the project.
+  add('step', tierGap * (tierGap > 0 ? 0.6 : 1.1) - (ambitious && tierGap < 0 ? 1 : 0) + (moved.project !== undefined ? PROJECT_LIFT : 0), 'Excited by the step up', 'Doubts the step down');
   // The money: a real raise helps, a pay cut hurts, and offering over his demand helps more.
   let pay = (raise >= 1.3 ? 0.5 : 0) - (raise < 1 ? (1 - raise) * 2 : 0) - 0.3;
   if (deal.wageDemand && deal.wage > deal.wageDemand) pay += clamp((deal.wage / deal.wageDemand - 1) * 2.4, 0, 1.2);
   add('pay', pay, 'Happy with the money', 'Salary below his hopes');
   add('rapport', rapport / 30 - 0.5, 'Trusts you', 'Unsure about you');
-  if (seller && hasTrait(p, 'loyal')) add('loyal', -0.7, '', 'Attached to his club', traitKnown(state, deal, 'loyal'));
+  const time = moved.time !== undefined ? TIME_LIFT : 0;
+  if (seller && hasTrait(p, 'loyal')) add('loyal', -0.7 + time, 'Coming round to leaving', 'Attached to his club', traitKnown(state, deal, 'loyal'));
   if (hasTrait(p, 'mercenary')) add('mercenary', raise >= 1.3 ? 0.6 : -0.4, 'Likes the money', 'Chasing more money', traitKnown(state, deal, 'mercenary'));
-  if (isNewArrival(p, state.date)) add('settled', -0.8, '', 'Only just settled');
+  if (isNewArrival(p, state.date)) add('settled', -0.8 + time, 'Coming round to moving again', 'Only just settled');
   add('unrest', unrestKeenness(p, state.date), 'Unhappy where he is', '');
   if (!seller) add('free', 0.8, 'Wants a club', '');
   if (deal.mandateId !== undefined) add('pushed', 1, 'His club is pushing him out', '');
@@ -96,3 +112,96 @@ const STALL: Partial<Record<TalkFactorKey, string>> = {
   settled: 'Only just settled',
   mercenary: 'Wants more money',
 };
+
+// ── Stepping in ─────────────────────────────────────────────────────────
+
+export type MoveKey = 'raise' | 'project' | 'time' | 'walk';
+
+export interface MoveOption {
+  key: MoveKey;
+  label: string;
+  /** What it does and what it costs, for the button. */
+  effect: string;
+  ok: boolean;
+  reason?: string;
+}
+
+/** The moves open to you on a deal in talks: one per objection, each once. */
+export function moveOptions(state: GameState, deal: Deal): MoveOption[] {
+  if (deal.stage !== 'negotiating') return [];
+  const p = state.players[deal.playerId];
+  const buyer = state.clubs[deal.clubId];
+  if (!p || !buyer) return [];
+  const factors = talkFactors(state, deal);
+  const hurts = (k: TalkFactorKey) => factors.some((f) => f.key === k && f.value <= OBJECTION && f.known);
+  const used = deal.moves ?? {};
+  const out: MoveOption[] = [];
+  if (hurts('pay') || hurts('mercenary')) {
+    const ceiling = wageCeiling(state, p, buyer, deal.position);
+    const room = canAfford(state, buyer, deal.fee, ceiling);
+    out.push({
+      key: 'raise',
+      label: 'Ask the club to go higher',
+      effect: `Wage to ${formatUSD(ceiling)}/wk · −${RAISE_COST} with the coach`,
+      ok: used.raise === undefined && ceiling > deal.wage && room.ok,
+      reason: used.raise !== undefined ? 'You already asked.' : ceiling <= deal.wage ? "That's already as high as they'll go." : room.reason,
+    });
+  }
+  if (hurts('step')) {
+    const phone = (state.scout?.rapport[p.id] ?? 0) >= PHONE_RAPPORT;
+    const info = meetingInfo(state, { kind: 'player', id: p.id });
+    out.push({
+      key: 'project',
+      label: 'Sell him the project',
+      effect: phone ? 'A phone call: he trusts you' : `Meet him (${formatUSD(info.cost)}, a day)`,
+      ok: used.project === undefined && (phone || (info.allowed && info.inPlace)),
+      reason: used.project !== undefined ? 'You already made the case.' : !info.allowed ? 'He won\'t meet a scout of your standing yet.' : info.city ? `Go to ${state.cities[info.city]!.name} to meet him.` : 'Go where he is to meet him.',
+    });
+  }
+  if (hurts('loyal') || hurts('settled') || factors.some((f) => f.value <= OBJECTION && !f.known)) {
+    out.push({
+      key: 'time',
+      label: 'Give him time',
+      effect: `Talks run ${TIME_DAYS} days longer · rivals get longer too`,
+      ok: used.time === undefined,
+      reason: 'You already gave him time.',
+    });
+  }
+  out.push({ key: 'walk', label: 'Walk away', effect: 'End the talks now · no mark against you at the club', ok: true });
+  return out;
+}
+
+/** Step into talks. A meeting for "sell him the project" is the caller's to arrange (it takes a day). Returns what happened. */
+export function stepIn(state: GameState, deal: Deal, key: MoveKey): string {
+  const opt = moveOptions(state, deal).find((o) => o.key === key);
+  if (!opt) throw new ScoutingError("That doesn't help with what's holding him back.");
+  if (!opt.ok) throw new ScoutingError(opt.reason ?? "You can't do that now.");
+  const p = state.players[deal.playerId]!;
+  const buyer = state.clubs[deal.clubId]!;
+  const pn = `${p.firstName} ${p.lastName}`;
+  const before = Math.round(oddsFrom(talkFactors(state, deal)) * 100);
+  let text: string;
+  switch (key) {
+    case 'walk':
+      deal.stage = 'collapsed';
+      deal.reason = 'You walked away.';
+      return 'You walked away from the talks.';
+    case 'raise': {
+      deal.wage = usd(Math.round(wageCeiling(state, p, buyer, deal.position)));
+      const rel = state.scout!.relationships;
+      rel[buyer.headCoachId] = clamp((rel[buyer.headCoachId] ?? 0) - RAISE_COST, 0, 100);
+      text = `${buyer.name} went to ${formatUSD(deal.wage)}/wk at your asking`;
+      break;
+    }
+    case 'project':
+      text = `You sold ${pn} the project at ${buyer.name}`;
+      break;
+    case 'time':
+      if (deal.resolvesOn !== undefined) deal.resolvesOn = addDays(deal.resolvesOn, TIME_DAYS);
+      text = `You gave ${pn} time to think${deal.resolvesOn !== undefined ? `: he decides by ${formatDate(deal.resolvesOn)}` : ''}`;
+      break;
+  }
+  (deal.moves ??= {})[key] = state.date;
+  deal.chance = oddsFrom(talkFactors(state, deal));
+  return `${text}: ${before}% → ${Math.round(deal.chance * 100)}%.`;
+}

@@ -152,7 +152,7 @@ import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/h
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
 import { dressingRoom, latestAbout, storyLine, yourRead } from './systems/unrest';
-import { talkFactors, talkStatus } from './systems/talks';
+import { moveOptions, stepIn, talkFactors, talkStatus, type MoveKey } from './systems/talks';
 import { ANSWERS, WARM, answerPress, gossip, makePeace, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
 import type { AnswerKey, PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
@@ -2708,6 +2708,23 @@ export class Engine {
     makePeace(this.s);
   }
 
+  /** Step into a deal's talks. Selling the project in person takes a meeting (and a day). */
+  stepIntoTalks(dealId: number, key: MoveKey): { message: string; advance?: AdvanceSummary } {
+    this.assertActive();
+    const s = this.s;
+    const d = s.deals.find((x) => x.id === dealId);
+    if (!d) throw new ScoutingError('That deal is gone.');
+    const opt = moveOptions(s, d).find((o) => o.key === key);
+    if (!opt?.ok) throw new ScoutingError(opt?.reason ?? "That doesn't help with what's holding him back.");
+    let advance: AdvanceSummary | undefined;
+    const phone = (s.scout!.rapport[d.playerId] ?? 0) >= 40;
+    if (key === 'project' && !phone) advance = this.meet({ kind: 'player', id: d.playerId }).advance;
+    if (d.stage !== 'negotiating') throw new ScoutingError('The talks ended while you were on your way.');
+    const message = stepIn(s, d, key);
+    d.log.push({ date: s.date, text: message, tone: key === 'walk' ? 'neutral' : 'good' });
+    return { message, advance };
+  }
+
   private rivalInterest(playerId: PlayerId): RivalInterestView[] {
     return knownInterest(this.s, playerId).map(({ rival, club, advanced }) => ({
       rivalId: rival.id,
@@ -2931,6 +2948,7 @@ export class Engine {
                   .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
                   .map((f) => ({ key: f.key, label: f.label, value: Math.round(f.value * 10) / 10 })),
                 hidden: all.filter((f) => !f.known).length,
+                moves: moveOptions(s, d),
               };
             })()
           : undefined,

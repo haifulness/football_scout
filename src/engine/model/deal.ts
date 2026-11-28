@@ -48,6 +48,8 @@ export interface Deal {
   leaked?: true;
   /** Problems in talks you've already been told about. */
   noted?: string[];
+  /** How you stepped into talks, and when (each move once per deal). */
+  moves?: Partial<Record<'raise' | 'project' | 'time' | 'promise', GameDate>>;
   /** The board had its say on a big signing (after the coach's yes). */
   boardChecked?: boolean;
   /** The board blocked the money. */

@@ -25,3 +25,15 @@ shows. Stored on the deal as `moves?: Partial<Record<MoveKey, GameDate>>`.
 - Each move applies once, only for its objection, and moves the odds the stated way.
 - Raising the wage respects the ceiling and the club's wage room, and costs the coach's rapport.
 - Giving him time pushes `resolvesOn` back 7 days; walking away leaves no failed-deal mark.
+
+## Done 2026-11-28
+- Built: "Ask the club to go higher" (wage to the club's ceiling, −4 with the coach, refused with the club's reason
+  when it can't afford it), "Sell him the project" (+0.6 to the step; a phone call once he trusts you at 40, otherwise
+  a meeting where he is, which takes a day), "Give him time" (+0.4 to loyal or settled, decision 7 days later; also
+  offered for an objection you can't see), and "Walk away" (no mark at the club).
+- "Meet him" isn't a separate move: an "Unsure about you" deal keeps the existing "Meet him to raise the odds" button,
+  and the meeting's rapport feeds the odds directly.
+- The bot doesn't step in, so balance doesn't change.
+- Browser check (phases 1 and 2) on a staged deal: the card showed "Doubts the step down", the reasons, and the moves
+  (the raise greyed out with the club's reason). Selling the project logged "50% → 65%". No console errors.
+  Suite: 377 passing.
