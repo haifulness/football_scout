@@ -18,6 +18,7 @@ import { ovrAt } from './ratings';
 import { ScoutingError, addLedger } from './scouting';
 import { addNews } from './season';
 import { positionalAverage } from './squad-needs';
+import { isNewArrival } from './transfers';
 
 /**
  * The freelance market:
@@ -123,7 +124,7 @@ function surplusCandidate(state: GameState, club: Club, rng: Rng, skip?: Set<Pla
   const squad = club.squad.map((id) => state.players[id]!);
   const scored = squad
     .filter(
-      (p) => !skip?.has(p.id) && p.id !== club.captainId && ageOn(p.birthDate, state.date) >= 20 && (p.joinedOn === undefined || state.date - p.joinedOn >= RECENT_SIGNING_DAYS),
+      (p) => !skip?.has(p.id) && p.id !== club.captainId && ageOn(p.birthDate, state.date) >= 20 && !isNewArrival(p, state.date),
     )
     .map((p) => {
       const ovr = ovrAt(p, p.naturalPosition);

@@ -758,7 +758,16 @@ type Preview = NonNullable<Awaited<ReturnType<typeof engine.getPitchPreview>>>;
 
 /** The case in one line, the reasons as chips, and anything that blocks the pitch. */
 function Verdict({ preview, wageOffer, deal }: { preview: Preview; wageOffer: number; deal?: DealView }) {
-  const blocked = !preview.work.ok ? preview.work.reason : !preview.affordable ? preview.affordReason : undefined;
+  const arrival = preview.newArrival;
+  const blocked = !preview.work.ok
+    ? preview.work.reason
+    : !preview.affordable
+      ? preview.affordReason
+      : arrival && (!arrival.possible || (arrival.minWage !== undefined && wageOffer < arrival.minWage))
+        ? arrival.minWage !== undefined
+          ? `${arrival.reason} Offer at least ${formatUSD(arrival.minWage)} a week.`
+          : arrival.reason
+        : undefined;
   const read = preview.coach.read;
   const tone = blocked
     ? 'blocked'

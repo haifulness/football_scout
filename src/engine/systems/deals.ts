@@ -27,7 +27,7 @@ import { ovrAt } from './ratings';
 import { ScoutingError, addLedger } from './scouting';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
-import { brokeredWage, canAfford, executeTransfer, transferFee } from './transfers';
+import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
 
 /**
  * Recommending a player:
@@ -196,12 +196,29 @@ export function playerChance(state: GameState, deal: Deal): number {
   if (seller && hasTrait(p, 'loyal')) x -= 0.7;
   if (hasTrait(p, 'mercenary')) x += raise >= 1.3 ? 0.6 : -0.4;
   if (!seller) x += 0.8; // free agents want a club
+  if (isNewArrival(p, state.date)) x -= 0.8; // he's only just unpacked
   if (deal.mandateId !== undefined) x += 1; // his club is pushing him out
   else if (deal.forEmployer) x += 0.5; // his club is open to offers
   if (deal.represented) x += 0.6; // you speak for him
   // Offering more than he asked makes him keener (up to +50% over his demand counts).
   if (deal.wageDemand && deal.wage > deal.wageDemand) x += clamp((deal.wage / deal.wageDemand - 1) * 2.4, 0, 1.2);
   return clamp(sigmoid(x), 0.03, 0.97);
+}
+
+/**
+ * A player in his first season at a new club won't move again unless the club is much bigger or the wage much
+ * higher. Even then, he's only just settled, so he takes some persuading (see playerChance).
+ */
+export function newArrivalCheck(state: GameState, p: Player, club: Club, pos: Position, wage?: USD): { ok: boolean; reason?: string } {
+  if (!isNewArrival(p, state.date)) return { ok: true };
+  const demand = brokeredWage(state, p, club);
+  const offer = clamp(wage ?? demand, demand, Math.max(demand, wageCeiling(state, p, club, pos)));
+  if (bigStepUp(state, p, club, usd(Math.round(offer)))) return { ok: true };
+  const from = state.clubs[p.clubId!]!;
+  return {
+    ok: false,
+    reason: `${p.firstName} ${p.lastName} only joined ${from.name} on ${formatDate(p.joinedOn!)} and won't move again before ${formatDate(settledOn(p)!)}, unless it's a much bigger club (two tiers up) or ${Math.round((STEP_UP_RAISE - 1) * 100)}% more in wages.`,
+  };
 }
 
 export interface PitchArgs {
@@ -317,6 +334,8 @@ export function pitch(state: GameState, args: PitchArgs): Deal {
   const rights = pitchRights(state, p, club);
   if (!rights.ok) throw new ScoutingError(rights.reason);
   if (!formationPositions(club).includes(args.position)) throw new ScoutingError(`${club.name} don't use a ${args.position} in their ${club.formation}.`);
+  const arrival = newArrivalCheck(state, p, club, args.position, args.wage);
+  if (!arrival.ok) throw new ScoutingError(arrival.reason!);
   const cold = coldUntil(state, club.headCoachId);
   if (cold !== undefined) throw new ScoutingError(`The coach at ${club.name} has stopped taking your pitches after too many noes. Try again from ${formatDate(cold)}.`);
 

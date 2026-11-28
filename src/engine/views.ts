@@ -113,6 +113,8 @@ export interface PlayerRow {
   club?: ClubBadge;
   /** Your deal in progress for him, if any. */
   openDeal?: { club: string; stage: 'negotiating' | 'agreed' };
+  /** He joined his club this season and won't move again before this date, short of a big step up. */
+  newArrivalUntil?: GameDate;
   /** When you last looked at him yourself, and how current that read is (absent: public information only). */
   seenOn?: GameDate;
   /** Whole months since you looked (0 = this month). */
@@ -893,6 +895,8 @@ export interface PitchPreview {
   settling?: { months: number; label: 'quick' | 'a few months' | 'slow' | 'very slow'; reasons: string[]; unknownCharacter: boolean };
   affordable: boolean;
   affordReason?: string;
+  /** He joined his club this season: whether this club could still tempt him (a big step up, or a big enough wage). */
+  newArrival?: { until: GameDate; possible: boolean; /** Short of a big step up: the weekly wage that would tempt him. */ minWage?: USD; reason?: string };
   inCity: boolean;
   /** Whether you may recommend to this club at all (employer / client rules). */
   work: { ok: boolean; reason?: string };

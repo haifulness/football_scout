@@ -19,6 +19,39 @@ import { agencyOnSignings } from './agency';
 
 const MAX_SQUAD = 32;
 
+// ── New arrivals ────────────────────────────────────────────────────────
+
+/** A move needs this long at the club before the summer that ends his first season counts. */
+const FIRST_SEASON_MIN_DAYS = 120;
+/** What breaks a first season: a club this many tiers higher, or this much more in wages. */
+export const STEP_UP_TIERS = 2;
+export const STEP_UP_RAISE = 1.6;
+
+/**
+ * A player who has just moved stays for his first season: until the first 1 July at least four months after he
+ * joined (a summer signing stays a year, a January one until the summer after next only if he came in late spring).
+ */
+export function settledOn(p: Player): GameDate | undefined {
+  if (p.joinedOn === undefined) return undefined;
+  const { year, month } = toParts(p.joinedOn);
+  let on = makeDate(month >= 7 ? year + 1 : year, 7, 1);
+  if (on - p.joinedOn < FIRST_SEASON_MIN_DAYS) on = makeDate(toParts(on).year + 1, 7, 1);
+  return on;
+}
+
+/** Still in his first season at the club he just joined. */
+export function isNewArrival(p: Player, date: GameDate): boolean {
+  const on = settledOn(p);
+  return !!p.clubId && on !== undefined && date < on;
+}
+
+/** A move worth cutting his first season short for: a much bigger club, or much more money. */
+export function bigStepUp(state: GameState, p: Player, buyer: Club, wage: USD): boolean {
+  const seller = p.clubId ? state.clubs[p.clubId] : undefined;
+  if (!seller) return true;
+  return seller.tier - buyer.tier >= STEP_UP_TIERS || (p.wage > 0 && wage / p.wage >= STEP_UP_RAISE);
+}
+
 /**
  * What a club would have to pay. Free agents cost nothing; otherwise market
  * value with a premium for long contracts and for prising away a starter.
@@ -147,7 +180,6 @@ function trimSquad(state: GameState, club: Club, keep: PlayerId) {
 // ── AI transfer market ──────────────────────────────────────────────────
 
 const WEEKLY_BUY_CHANCE = 0.12;
-const RECENT_SIGNING_DAYS = 300;
 
 /**
  * Once a week during a window, some clubs with a clear need buy a better
@@ -179,8 +211,8 @@ export function aiTransferWeek(state: GameState, date: GameDate, round?: MarketR
   const represented = new Set(state.scout?.represented ?? []); // free agents you act for
   for (const p of Object.values(state.players)) {
     if (userTargets.has(p.id) || represented.has(p.id)) continue;
-    // Clubs don't sell a player they only just signed.
-    if (p.joinedOn !== undefined && date - p.joinedOn < RECENT_SIGNING_DAYS) continue;
+    // Clubs don't sell a player they only just signed, and he doesn't want to go.
+    if (isNewArrival(p, date)) continue;
     if (ageOn(p.birthDate, date) > 32) continue;
     byPos.get(p.naturalPosition)!.push({ p, ovr: ovrAt(p, p.naturalPosition), tier: p.clubId ? state.clubs[p.clubId]!.tier : 6 });
   }

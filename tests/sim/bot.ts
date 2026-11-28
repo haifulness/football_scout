@@ -4,7 +4,7 @@ import { Engine } from '../../src/engine/index';
 import type { Club } from '../../src/engine/model/club';
 import type { Difficulty } from '../../src/engine/model/scout';
 import type { GameState } from '../../src/engine/model/world-state';
-import { clubPositionalAverage, formationPositions, remotePitchCheck } from '../../src/engine/systems/deals';
+import { clubPositionalAverage, formationPositions, remotePitchCheck, newArrivalCheck } from '../../src/engine/systems/deals';
 import { AGREEMENT_GATE, agreementCheck, clientSlots } from '../../src/engine/systems/employment';
 import { meetingInfo } from '../../src/engine/systems/fieldwork';
 import { estimate, fog } from '../../src/engine/systems/knowledge';
@@ -198,7 +198,8 @@ export function runBot(opts: { seed: number; seasons: number; difficulty: Diffic
           .map((id) => s.players[id as PlayerId])
           .filter((p): p is NonNullable<typeof p> => !!p && p.clubId !== club.id && !pitched.has(p.id) && (p.positions[need.position] ?? 0) >= 0.75)
           .map((p) => ({ p, est: estimate(fog(s, p).positions[need.position]) }))
-          .filter((x) => x.est > bar);
+          // Like a player reading the "new arrival" label: skip a player who won't move this season.
+          .filter((x) => x.est > bar && newArrivalCheck(s, x.p, club, need.position).ok);
         const r = fromPool.length ? undefined : safe(() => {
           const t0 = performance.now();
           const record = startSearch(s, filters);
@@ -220,7 +221,7 @@ export function runBot(opts: { seed: number; seasons: number; difficulty: Diffic
             ? fromPool
             : (r?.search.results ?? [])
                 .map((row) => s.players[row.id as PlayerId])
-                .filter((p): p is NonNullable<typeof p> => !!p && p.clubId !== club.id)
+                .filter((p): p is NonNullable<typeof p> => !!p && p.clubId !== club.id && newArrivalCheck(s, p, club, need.position).ok)
                 .map((p) => ({ p, est: estimate(fog(s, p).positions[need.position]) }))
                 .filter((x) => x.est > bar)
         )

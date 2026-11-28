@@ -15,7 +15,7 @@ import { addNews } from './season';
 import { squadNeeds } from './squad-needs';
 import { shieldedPlayers } from './hunts';
 import { isNemesis, nemesisScored } from './nemesis';
-import { canAfford, executeTransfer, offeredWage, transferFee } from './transfers';
+import { canAfford, executeTransfer, isNewArrival, offeredWage, transferFee } from './transfers';
 
 /**
  * Rival scouts: AI scouts who chase players for their clubs,
@@ -31,7 +31,6 @@ const SETUP: Record<Difficulty, { count: number; skill: number; speed: number }>
 const OPEN_USER = new Set(['negotiating']);
 /** Extra rivals per Wanted item by difficulty: [added to the roll, added to the cap]. */
 const SETUP_LEADS: Record<Difficulty, [number, number]> = { easy: [-1, -1], normal: [0, 0], hard: [1, 1] };
-const RECENT_SIGNING_DAYS = 300;
 const WINDOW_LEAD_DAYS = 70;
 
 function daysToWindow(date: GameDate): number {
@@ -144,7 +143,7 @@ function userPlayers(state: GameState): Set<PlayerId> {
 /** Is this player a sensible signing for the club at this position, as this rival sees him? */
 function fitsClub(state: GameState, r: RivalScout, p: Player, club: Club, pos: Player['naturalPosition'], rng: Rng, date: GameDate): number | undefined {
   if (p.clubId === club.id) return undefined;
-  if (p.joinedOn !== undefined && date - p.joinedOn < RECENT_SIGNING_DAYS) return undefined;
+  if (isNewArrival(p, date)) return undefined;
   if (p.clubId && state.clubs[p.clubId]!.tier < club.tier) return undefined;
   if (ageOn(p.birthDate, date) > 31) return undefined;
   const avg = clubPositionalAverage(state, club, pos);

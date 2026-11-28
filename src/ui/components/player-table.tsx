@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { formatDate } from '../../engine/core/calendar';
 import { formatUSD } from '../../engine/core/money';
 import type { PlayerRow } from '../../engine/views';
 import { Crest } from '../visuals/crest';
@@ -134,6 +135,13 @@ export function PlayerTable<T extends Row>({
                     {p.openDeal ? (
                       <span className={`block truncate text-[11px] font-semibold ${p.openDeal.stage === 'agreed' ? 'text-grass-300' : 'text-sky-300'}`}>
                         {p.openDeal.stage === 'agreed' ? 'Agreed' : 'Deal in progress'}: {p.openDeal.club}
+                      </span>
+                    ) : p.newArrivalUntil !== undefined ? (
+                      <span
+                        className="block truncate text-[11px] font-semibold text-flood-300"
+                        title={`He joined ${p.club?.name ?? 'his club'} this season and won't move again before ${formatDate(p.newArrivalUntil)}, unless the club is two tiers bigger or the wage 60% higher.`}
+                      >
+                        New arrival · stays until {formatDate(p.newArrivalUntil)}
                       </span>
                     ) : (
                       <span className="block text-[11px] text-mist-400">{p.nationality.name}</span>

@@ -105,8 +105,8 @@ import {
   salaryUnder,
   TERMS,
 } from './systems/employment';
-import { REMOTE_PITCH_TRUST, clubPositionalAverage, competition, defaultPitchPosition, formationPositions, pitch, pitchFee, remotePitchCheck, repitchCheck, repitchMessage, signOffProbability, type PitchArgs, playerChance, wageCeiling } from './systems/deals';
-import { canAfford, wageRoom, freeAgentWage, offeredWage, transferFee, brokeredWage } from './systems/transfers';
+import { REMOTE_PITCH_TRUST, clubPositionalAverage, competition, defaultPitchPosition, formationPositions, pitch, pitchFee, remotePitchCheck, repitchCheck, repitchMessage, signOffProbability, type PitchArgs, playerChance, wageCeiling, newArrivalCheck } from './systems/deals';
+import { canAfford, wageRoom, freeAgentWage, offeredWage, transferFee, brokeredWage, isNewArrival, settledOn, STEP_UP_RAISE } from './systems/transfers';
 import type { Deal, Official, Placement } from './model/deal';
 import { earningsByKind, earningsTotal } from './model/deal';
 import type { Mission } from './model/mission';
@@ -2958,6 +2958,15 @@ export class Engine {
       })(),
       affordable: afford.ok,
       affordReason: afford.reason,
+      newArrival: isNewArrival(p, s.date)
+        ? (() => {
+            // At the most the club could pay him: can any offer get him out this season?
+            const best = newArrivalCheck(s, p, club, pos, usd(Number.MAX_SAFE_INTEGER));
+            const atDemand = newArrivalCheck(s, p, club, pos);
+            const needsRaise = best.ok && !atDemand.ok;
+            return { until: settledOn(p)!, possible: best.ok, minWage: needsRaise ? usd(Math.ceil(p.wage * STEP_UP_RAISE)) : undefined, reason: (best.ok ? atDemand : best).reason };
+          })()
+        : undefined,
       inCity: s.scout?.location === club.cityId,
       work: { ok: rights.ok, reason: rights.reason },
       rivalInterest: this.rivalInterest(p.id),
@@ -3278,12 +3287,17 @@ export class Engine {
    * Players you can't pitch to this club right now: he plays there, you already have a deal going there,
    * or the club turned him down and nothing has changed yet. Keyed by player id.
    */
-  getPitchBlocks(clubId: ClubId): Record<string, { why: 'here' | 'open' | 'rejected'; text: string }> {
+  getPitchBlocks(clubId: ClubId): Record<string, { why: 'here' | 'open' | 'rejected' | 'new'; text: string }> {
     const s = this.s;
-    const out: Record<string, { why: 'here' | 'open' | 'rejected'; text: string }> = {};
+    const out: Record<string, { why: 'here' | 'open' | 'rejected' | 'new'; text: string }> = {};
     const club = s.clubs[clubId];
     if (!club) return out;
     for (const id of club.squad) out[id] = { why: 'here', text: `Plays for ${club.name}` };
+    // In his first season elsewhere, and no wage this club could pay would change his mind.
+    for (const p of Object.values(s.players)) {
+      if (out[p.id] || !isNewArrival(p, s.date)) continue;
+      if (!newArrivalCheck(s, p, club, defaultPitchPosition(p, club), usd(Number.MAX_SAFE_INTEGER)).ok) out[p.id] = { why: 'new', text: `New arrival: stays until ${formatDate(settledOn(p)!)}` };
+    }
     // Newest deal per player decides (deals are kept newest first).
     const seen = new Set<string>();
     for (const d of s.deals) {
@@ -3740,6 +3754,7 @@ export class Engine {
       injury: p.injury && p.injury.until > this.s.date ? p.injury.description : undefined,
       club: p.clubId ? badge(this.s.clubs[p.clubId]!) : undefined,
       openDeal: this.openDeal(p.id),
+      newArrivalUntil: isNewArrival(p, this.s.date) ? settledOn(p) : undefined,
       seenOn: seenOn(this.s, p),
       seenMonthsAgo: (() => {
         const on = seenOn(this.s, p);
