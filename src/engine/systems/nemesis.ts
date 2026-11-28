@@ -4,6 +4,7 @@ import { Rng, clamp } from '../core/rng';
 import type { RivalScout } from '../model/rival';
 import type { GameState } from '../model/world-state';
 import { addNews } from './season';
+import { pressOnSeason, rumourSticks } from './press';
 
 /**
  * One rival makes it personal. Early in your career a scout of about your standing notices you; from then on he
@@ -96,6 +97,7 @@ export function nemesisSeason(state: GameState, date: GameDate) {
     title: won ? `You beat ${name(r)} this season` : `${name(r)} had the better season`,
     body: `Signings: you ${h.you}, ${name(r)} ${h.him}.${n.steals ? ` He took ${n.steals} deal${n.steals > 1 ? 's' : ''} off you.` : ''}${n.clientsTaken ? ` He took ${n.clientsTaken} client${n.clientsTaken > 1 ? 's' : ''} from you.` : ''} ${won ? `The circuit notices (+${WIN_REP} reputation).` : `People talk about him, not you (−${LOSE_REP} reputation).`}`,
   });
+  pressOnSeason(state, r, won, date);
   n.steals = 0;
   n.clientsTaken = 0;
   // He keeps up.
@@ -155,7 +157,7 @@ function spreadRumour(state: GameState, r: RivalScout, rng: Rng, date: GameDate)
   const scout = state.scout!;
   const targets = smearTargets(state);
   if (!targets.length) return;
-  const sticks = 0.45;
+  const sticks = rumourSticks(state);
   const clubId = targets[0] && rng.chance(0.7) ? targets[0] : rng.pick(targets);
   const club = state.clubs[clubId]!;
   if (!rng.chance(sticks)) return;

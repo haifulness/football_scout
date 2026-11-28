@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { formatDate } from '../../engine/core/calendar';
 import type { ClubId } from '../../engine/core/ids';
 import { formatUSD } from '../../engine/core/money';
-import type { CareerView, MentorView, OfferView } from '../../engine/views';
+import type { CareerView, MentorView, OfferView, PressView } from '../../engine/views';
 import { Portrait } from '../visuals/portrait';
 import { Loading, Money, Panel, StatTile, useCultureLookup } from '../components/ui';
 import { Crest } from '../visuals/crest';
@@ -49,6 +49,7 @@ export function CareerScreen() {
 
       {c.offers.length > 0 && <OffersPanel offers={c.offers} career={c} />}
       {c.mentor && <MentorPanel m={c.mentor} />}
+      {c.press.unlocked && <PressPanel p={c.press} />}
       <YourPlayersPanel c={c} />
 
       <SeasonReviewsPanel />
@@ -376,6 +377,97 @@ function EmploymentPanel({ c }: { c: CareerView }) {
           ))}
         </ul>
       )}
+    </Panel>
+  );
+}
+
+const PRESS_TONE: Record<PressView['label'], string> = {
+  hostile: 'text-alert-400',
+  cool: 'text-alert-300',
+  neutral: 'text-mist-200',
+  warm: 'text-good-300',
+  darling: 'text-flood-300',
+};
+const ROLE_LABEL: Record<PressView['reasons'][number]['role'], string> = { rival: 'Rival scout', pundit: 'Pundit', reporter: 'Reporter', agency: 'Rival agency' };
+
+function PressPanel({ p }: { p: PressView }) {
+  const { careerAction, navigate } = useGame();
+  const [error, setError] = useState<string>();
+  const flip = () => {
+    setError(undefined);
+    void careerAction(() => engine.setPressOpen(!p.open)).catch((e) => setError(e instanceof Error ? e.message : 'That did not work.'));
+  };
+  const pct = ((p.standing + 50) / 100) * 100;
+  return (
+    <Panel
+      title="The press"
+      right={
+        <button
+          className={`rounded px-2.5 py-1 text-[11px] font-semibold ${p.open ? 'text-mist-300 hover:text-mist-100' : 'bg-flood-500/90 text-night-950 hover:bg-flood-400'} disabled:opacity-40`}
+          disabled={!p.canSwitch}
+          title={p.canSwitch ? undefined : p.switchReason}
+          onClick={flip}
+        >
+          {p.open ? 'Go quiet' : 'Open your door to the press'}
+        </button>
+      }
+    >
+      <div className="p-4">
+        {!p.open ? (
+          <p className="text-[12px] text-mist-300">
+            You're keeping your head down. Open up and the paper will write about you: good press brings clubs to you, but your rivals get a stage to doubt you, call you out
+            and spread stories. You can go quiet again once a season.
+          </p>
+        ) : (
+          <>
+            <div className="flex items-baseline gap-2">
+              <span className={`font-display text-2xl font-bold uppercase ${PRESS_TONE[p.label]}`}>{p.label}</span>
+              <span className="num text-sm text-mist-400">
+                {p.standing > 0 ? '+' : ''}
+                {p.standing}
+              </span>
+            </div>
+            <div className="relative mt-2 h-1.5 rounded-full bg-white/[0.06]" aria-label={`Press standing ${p.standing} of ±50`}>
+              <span className="absolute left-1/2 top-1/2 h-3 w-px -translate-y-1/2 bg-white/20" />
+              <span
+                className={`absolute top-0 h-full rounded-full ${p.standing >= 0 ? 'bg-good-400' : 'bg-alert-500'}`}
+                style={p.standing >= 0 ? { left: '50%', width: `${pct - 50}%` } : { left: `${pct}%`, width: `${50 - pct}%` }}
+              />
+            </div>
+            {p.effect && <div className="mt-2 text-[12px] text-mist-300">{p.effect}</div>}
+            {p.reasons.length === 0 ? (
+              <div className="mt-3 text-[12px] text-mist-400">Nothing in the paper about you yet. Big signings, hits and flops get written about.</div>
+            ) : (
+              <ul className="mt-3 divide-y divide-white/[0.05]">
+                {p.reasons.map((r) => (
+                  <li key={r.id} className="flex items-start gap-3 py-2">
+                    <span className={`num w-9 shrink-0 text-right text-[12px] font-bold ${r.value >= 0 ? 'text-good-300' : 'text-alert-400'}`}>
+                      {r.value > 0 ? '+' : ''}
+                      {r.value.toFixed(1)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-serif text-[13px] italic text-mist-100">“{r.quote}”</span>
+                      <span className="block text-[11px] text-mist-400">
+                        {r.speaker}, {ROLE_LABEL[r.role].toLowerCase()} · {formatDate(r.date)}
+                        {r.player && (
+                          <>
+                            {' · '}
+                            <button className="hover:text-grass-300" onClick={() => navigate({ screen: 'player', id: r.player!.id })}>
+                              {r.player.name}
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-2 text-[11px] text-mist-400">Each story fades by half every two months.</div>
+          </>
+        )}
+        {error && <div className="mt-2 text-[11px] text-alert-400">{error}</div>}
+      </div>
     </Panel>
   );
 }

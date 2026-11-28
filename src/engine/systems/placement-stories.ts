@@ -1,4 +1,5 @@
 import { addDays, ageOn, formatDate, type GameDate } from '../core/calendar';
+import { pressOnVerdict } from './press';
 import { formatUSD, roundPrice } from '../core/money';
 import { Rng, clamp } from '../core/rng';
 import type { Placement } from '../model/deal';
@@ -195,6 +196,7 @@ function verdictCheck(state: GameState, pl: Placement, p: Player, date: GameDate
   } else {
     scout.clubRecord[club.id] = { ...r, flops: (r.flops ?? 0) + weight };
   }
+  pressOnVerdict(state, { playerId: p.id, playerName: name(p), clubId: club.id, verdict }, date);
   const minutes = `${Math.round(form.share * 100)}% of the minutes, averaging ${rating.toFixed(1)}`;
   addNews(state, {
     date,

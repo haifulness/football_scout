@@ -59,7 +59,9 @@ export interface Scout {
   /** Older saves: the hidden integrity score from the dilemma cards, since removed. Ignored. */
   integrity?: number;
   /** Systems you have unlocked (announced once; never closed again). */
-  unlocks?: ('assistants' | 'mandates' | 'representation' | 'agency' | 'academy')[];
+  unlocks?: ('assistants' | 'press' | 'mandates' | 'representation' | 'agency' | 'academy')[];
+  /** You and the media (absent: quiet, as before). */
+  press?: import('./press').PressState;
   /** You work under an established scout (freelance only). */
   mentor?: Mentorship;
   /** Older saves: a mid-career mentor offer, since removed. Ignored. */

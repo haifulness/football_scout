@@ -11,6 +11,7 @@ import { ovrAt } from './ratings';
 import { rivalName } from './rivals';
 import { addNews } from './season';
 import { addLedger } from './scouting';
+import { pressOnClientLost } from './press';
 import { usd, type USD } from '../core/money';
 
 /**
@@ -229,6 +230,7 @@ export function reviewClients(state: GameState, date: GameDate) {
       setWarning(scout, clubId, undefined);
       rel(-DROPPED_DROP);
       dropClient(state, clubId);
+      pressOnClientLost(state, clubId, date);
       const r = y.behind && y.rival ? state.rivals.find((x) => x.id === y.rival!.id) : undefined;
       if (r && r.employment.mode === 'freelance' && !r.employment.clients.includes(clubId)) r.employment.clients.push(clubId);
       if (r) nemesisScored(state, r, 'client');

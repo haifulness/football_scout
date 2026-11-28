@@ -8,7 +8,7 @@ import { addNews } from './season';
  * Anything you already use stays open (older saves, scenario head starts), and an unlock never closes again.
  */
 
-export type UnlockKey = 'assistants' | 'mandates' | 'representation' | 'agency' | 'academy';
+export type UnlockKey = 'assistants' | 'press' | 'mandates' | 'representation' | 'agency' | 'academy';
 
 export const UNLOCKS: { key: UnlockKey; reputation: number; label: string; body: string; link?: NewsLink }[] = [
   {
@@ -17,6 +17,13 @@ export const UNLOCKS: { key: UnlockKey; reputation: number; label: string; body:
     label: 'Assistant scouts',
     body: 'People in the game know your name now: you can hire assistant scouts to cover an area for you and add what they find to your pool. See Agency › Assistants.',
     link: 'staff',
+  },
+  {
+    key: 'press',
+    reputation: 15,
+    label: 'The press',
+    body: 'The press know your name now. Open your door to them from the Career screen, or keep your head down: good press brings clubs to you, but your rivals get a stage too.',
+    link: 'career',
   },
   {
     key: 'mandates',
@@ -51,6 +58,8 @@ const inUse = (state: GameState, key: UnlockKey): boolean => {
   switch (key) {
     case 'assistants':
       return state.assistants.some((a) => a.clubPaid === undefined);
+    case 'press':
+      return !!state.scout?.press?.open;
     case 'mandates':
       return state.mandates.length > 0;
     case 'representation':

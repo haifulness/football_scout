@@ -37,14 +37,16 @@ function needHeadline(n: GazetteNeed): string {
 
 type ClubId = GazetteNeed['club']['id'];
 
-type Section = 'front' | 'league' | 'market' | 'coaches' | 'wanted';
+type Section = 'front' | 'league' | 'market' | 'coaches' | 'you' | 'wanted';
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'front', label: 'Front page' },
   { id: 'league', label: 'Results & table' },
   { id: 'market', label: 'Transfers' },
   { id: 'coaches', label: 'Coaches' },
+  { id: 'you', label: 'You in the papers' },
   { id: 'wanted', label: 'Wanted' },
 ];
+const ROLE: Record<GazetteView['aboutYou'][number]['role'], string> = { rival: 'rival scout', pundit: 'pundit', reporter: 'reporter', agency: 'rival agency' };
 
 /** The Touchline: a weekly paper written from what happened, with the needs pages at the back. */
 export function GazetteScreen() {
@@ -97,6 +99,15 @@ export function GazetteScreen() {
           ? `${g.pressure.length} coaches under pressure`
           : 'Every board behind its coach',
     },
+    ...(g.pressOpen
+      ? [
+          {
+            id: 'you' as const,
+            label: 'You in the papers',
+            teaser: g.aboutYou.length ? `${g.aboutYou[0]!.speaker} on you${g.aboutYou.length > 1 ? ` · ${g.aboutYou.length} stories` : ''}` : 'Nothing about you this week',
+          },
+        ]
+      : []),
     {
       id: 'wanted',
       label: 'Wanted',
@@ -108,7 +119,7 @@ export function GazetteScreen() {
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5">
       <Masthead g={g} />
       <nav className="sticky top-0 z-10 -mt-2 flex min-w-0 max-w-full gap-1 overflow-x-auto border-y border-white/10 bg-night-950/90 py-1.5 backdrop-blur" aria-label="Sections">
-        {SECTIONS.map((x) => (
+        {SECTIONS.filter((x) => x.id !== 'you' || g.pressOpen).map((x) => (
           <button
             key={x.id}
             onClick={() => go(x.id)}
@@ -332,6 +343,41 @@ export function GazetteScreen() {
             <p className="mt-3 text-[11px] italic text-mist-500">Not every rumour is true. The ones with money behind them usually are.</p>
           </Column>
         </div>
+      )}
+
+      {section === 'you' && (
+        <Column kicker="The circuit" title="What they're saying about you" byline={by('pundit')} wide>
+          {g.aboutYou.length === 0 ? (
+            <Empty>Nobody had anything to say about you this week. Big signings, hits and flops get written about.</Empty>
+          ) : (
+            <ul className="divide-y divide-white/[0.05]">
+              {g.aboutYou.map((x) => (
+                <li key={x.id} className="py-3">
+                  <blockquote className="border-l-4 border-flood-500/60 pl-3 font-serif text-[18px] italic leading-snug text-mist-50">“{x.quote}”</blockquote>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[12px] text-mist-400">
+                    <span>
+                      <b className="text-mist-200">{x.speaker}</b>, {ROLE[x.role]}
+                    </span>
+                    {x.club && (
+                      <button className="flex items-center gap-1 hover:text-grass-300" onClick={() => openClub(x.club!.id)}>
+                        <Crest club={x.club} size={14} /> {x.club.shortName}
+                      </button>
+                    )}
+                    {x.player && (
+                      <button className="hover:text-grass-300" onClick={() => openPlayer(x.player!.id)}>
+                        {x.player.name}
+                      </button>
+                    )}
+                    <span className={x.value >= 0 ? 'text-good-300' : 'text-alert-400'}>
+                      {x.value > 0 ? '+' : ''}
+                      {x.value} press
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Column>
       )}
 
       {section === 'coaches' && (

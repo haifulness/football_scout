@@ -151,6 +151,8 @@ import { VERDICT_LABEL, type ScoutReport, type Verdict } from './model/report';
 import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/hunts';
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
+import { WARM, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
+import type { PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
 import { DELEGATE_SKILL, MAX_DELEGATE_PITCHES, MAX_LEADS, STAFF_CUT, delegateCheck, delegateMandate, delegateMission, delegateSaleCheck, recallJob } from './systems/delegation';
 import { answerBoardAsk, boardOdds, ensurePresidents, needsBoard, presidentOf, presidentView } from './systems/board';
@@ -187,6 +189,8 @@ import type {
   MandateView,
   OnboardingView,
   PlacementView,
+  PressItemView,
+  PressView,
   StaffView,
   GlobalSearchResults,
   TaskEstimateView,
@@ -1253,6 +1257,7 @@ export class Engine {
     const earned = (s.placements ?? []).reduce((n, p) => n + p.bonus + earningsTotal(p.earnings), 0);
     const verdicts = s.placements.map(latestVerdict);
     return {
+      press: this.pressView(),
       players: [...s.placements].reverse().map((pl) => this.placementView(pl)),
       record: { hits: verdicts.filter((v) => v === 'hit').length, solid: verdicts.filter((v) => v === 'solid').length, flops: verdicts.filter((v) => v === 'flop').length },
       name: sc.name,
@@ -2622,7 +2627,56 @@ export class Engine {
       demand,
       poolFits,
       rumours: rumours.slice(0, 5),
+      pressOpen: pressOpen(s),
+      aboutYou: (s.scout!.press?.open ? s.scout!.press.items : []).filter((i) => s.date - i.date < 7).map((i) => this.pressItemView(i, i.value)),
     };
+  }
+
+  private pressItemView(i: PressItem, value: number): PressItemView {
+    const s = this.s;
+    const p = i.playerId ? s.players[i.playerId] : undefined;
+    return {
+      id: i.id,
+      date: i.date,
+      speaker: i.speaker,
+      role: i.role,
+      quote: i.quote,
+      value: Math.round(value * 10) / 10,
+      player: p && { id: p.id, name: `${p.firstName} ${p.lastName}` },
+      club: i.clubId && s.clubs[i.clubId] ? badge(s.clubs[i.clubId]!) : undefined,
+      rivalId: i.rivalId,
+    };
+  }
+
+  private pressView(): PressView {
+    const s = this.s;
+    const unlocked = isUnlocked(s, 'press');
+    const open = pressOpen(s);
+    const check = pressSwitchCheck(s, !open);
+    const standing = Math.round(pressStanding(s));
+    const label = pressLabel(standing);
+    return {
+      unlocked,
+      open,
+      canSwitch: check.ok,
+      switchReason: check.reason,
+      standing,
+      label,
+      effect: !open
+        ? undefined
+        : standing >= WARM
+          ? 'Clubs are hearing good things: briefs and requests for advice come a little more often.'
+          : standing <= -WARM
+            ? "The paper isn't kind to you: a rival's rumour is more likely to be believed."
+            : undefined,
+      reasons: pressReasons(s)
+        .slice(0, 6)
+        .map((x) => this.pressItemView(x.item, x.value)),
+    };
+  }
+
+  setPressOpen(open: boolean) {
+    setPressOpen(this.s, open);
   }
 
   private rivalInterest(playerId: PlayerId): RivalInterestView[] {

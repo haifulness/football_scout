@@ -25,6 +25,7 @@ import { meetingInfo, metToday } from './fieldwork';
 import { estimate, fog } from './knowledge';
 import { ovrAt } from './ratings';
 import { ScoutingError, addLedger } from './scouting';
+import { pressOnSigning } from './press';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
 import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
@@ -608,6 +609,7 @@ function completeDeal(state: GameState, deal: Deal, date: GameDate) {
       'completed',
       `${p.firstName} ${p.lastName} sold to ${buyer.name} for ${formatUSD(deal.fee)}.${deal.mandateId !== undefined ? ' Commission paid.' : ` ${from?.name ?? 'Your club'} are glad of the money.`}`,
     );
+    pressOnSigning(state, { playerId: p.id, playerName: `${p.firstName} ${p.lastName}`, clubId: buyer.id, fee: deal.fee, value: p.value }, date);
     addNews(state, {
       date,
       kind: 'transfer',
@@ -640,6 +642,7 @@ function completeDeal(state: GameState, deal: Deal, date: GameDate) {
     earnings: emptyEarnings(),
   };
   state.placements.push(placement);
+  pressOnSigning(state, { playerId: p.id, playerName: `${p.firstName} ${p.lastName}`, clubId: buyer.id, fee: deal.fee, value: p.value }, date);
   settleSigningBonuses(state);
   onSigningCompleted(state, buyer.id);
   onDealSecured(state, deal);

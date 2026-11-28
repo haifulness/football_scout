@@ -16,6 +16,7 @@ import { squadNeeds } from './squad-needs';
 import { shieldedPlayers } from './hunts';
 import { isNemesis, nemesisScored } from './nemesis';
 import { canAfford, executeTransfer, isNewArrival, offeredWage, transferFee } from './transfers';
+import { pressOnTakenChase } from './press';
 
 /**
  * Rival scouts: AI scouts who chase players for their clubs,
@@ -422,8 +423,14 @@ function pursue(state: GameState, r: RivalScout, rng: Rng, yours: Set<PlayerId>,
     p.clubId === buyer.id ||
     (p.joinedOn !== undefined && p.joinedOn > chase.startedOn) ||
     protectedIds.has(p.id)
-  )
+  ) {
+    // You signed the player he'd been working on: he says so in the paper.
+    if (p && p.joinedOn !== undefined && p.joinedOn > chase.startedOn && chase.progress >= 0.3) {
+      const yoursDone = state.deals.some((d) => d.playerId === p.id && d.stage === 'completed' && d.completedOn === p.joinedOn);
+      if (yoursDone) pressOnTakenChase(state, r, { playerId: p.id, playerName: `${p.firstName} ${p.lastName}`, clubId: p.clubId! }, date);
+    }
     return endPursuit(r, date, 7, true);
+  }
   const speed = (0.08 + r.skill * 0.012) * SETUP[state.scout!.difficulty].speed * (isStyle(state, r, 'grinder') ? 1.3 : 1);
   chase.progress = Math.min(1, chase.progress + speed * rng.float(0.7, 1.3));
   const isYours = yours.has(p.id);

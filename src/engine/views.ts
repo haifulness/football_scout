@@ -1022,7 +1022,37 @@ export interface OfferView {
   trust: number;
 }
 
+/** Something said about you in the paper. */
+export interface PressItemView {
+  id: number;
+  date: GameDate;
+  speaker: string;
+  role: 'rival' | 'pundit' | 'reporter' | 'agency';
+  quote: string;
+  /** What it does to your press standing now (it fades). */
+  value: number;
+  player?: { id: PlayerId; name: string };
+  club?: ClubBadge;
+  rivalId?: number;
+}
+
+/** You and the media. */
+export interface PressView {
+  unlocked: boolean;
+  open: boolean;
+  /** Whether you can flip the switch now, and why not. */
+  canSwitch: boolean;
+  switchReason?: string;
+  standing: number;
+  label: 'hostile' | 'cool' | 'neutral' | 'warm' | 'darling';
+  /** What warm or cool press is doing for you right now, in a line. */
+  effect?: string;
+  /** The stories still moving your standing, biggest first. */
+  reasons: PressItemView[];
+}
+
 export interface CareerView {
+  press: PressView;
   /** Every player you placed, newest first, with how it's going. */
   players: PlacementView[];
   record: { hits: number; solid: number; flops: number };
@@ -1542,6 +1572,10 @@ export interface GazetteView {
   poolFits: GazettePoolFit[];
   /** Rival chases the rumour mill has revealed. */
   rumours: { rival: string; player: { id: PlayerId; name: string }; club: ClubBadge; advanced: boolean; yours: boolean }[];
+  /** What the paper said about you this week (only while you're open to the media). */
+  aboutYou: PressItemView[];
+  /** You're open to the media. */
+  pressOpen: boolean;
   /** The paper's own pages. */
   leagueName?: string;
   front: FrontPage;

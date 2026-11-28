@@ -43,3 +43,16 @@ issue:
 - Each event writes one item with the right speaker and value; standing is the clamped sum and drifts monthly.
 - The switch can't flip twice in a season.
 - Balance: quiet runs unchanged.
+
+## Done 2026-11-28
+- Built as planned, with these choices:
+  - Press standing is derived, not stored: the sum of what's been said, each story fading by half every 60 days. So
+    the number and its reasons always agree and need no monthly drift.
+  - Going quiet wipes the stories (they stop counting), and can be done once a season.
+- The nemesis's doubt about a big signing counts +1, not +2: it's attention, but not praise. A friendly rival's
+  "credit where it's due" is +2.
+- Warm press (+8 or more) makes brief offers and consultations 15% likelier. Cool press (−8 or less) makes the
+  nemesis's rumours stick 60% of the time instead of 45%.
+- The bot keeps quiet, so balance is unchanged (freelance 4242 $295k, as before).
+- Browser check on a staged save: the Career card listed four stories with their dates and values; "You in the papers"
+  showed this week's three and left out the 40-day-old hit. No console errors. Suite: 364 passing.
