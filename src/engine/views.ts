@@ -622,6 +622,14 @@ export interface DealView {
   log: DealLogEntry[];
   /** Rumoured rival chases for the same player. */
   rivals: RivalInterestView[];
+  /** While in talks: where they stand, and the reasons you know of, biggest first. */
+  talks?: {
+    status: 'started' | 'smooth' | 'close' | 'objection' | 'mystery' | 'mixed';
+    label: string;
+    factors: { key: string; label: string; value: number }[];
+    /** Reasons you can't see yet (traits you haven't uncovered). */
+    hidden: number;
+  };
 }
 
 export interface OfficialPitchView {

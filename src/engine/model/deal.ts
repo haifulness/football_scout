@@ -46,6 +46,8 @@ export interface Deal {
   delegatedTo?: number;
   /** Word of it reached the paper (once per deal). */
   leaked?: true;
+  /** Problems in talks you've already been told about. */
+  noted?: string[];
   /** The board had its say on a big signing (after the coach's yes). */
   boardChecked?: boolean;
   /** The board blocked the money. */

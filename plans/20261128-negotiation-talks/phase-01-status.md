@@ -43,3 +43,12 @@ Shown on the deal card and in the deal log:
 - Parity: `playerChance` is unchanged on 500 generated deals.
 - Status picks the biggest known objection; unknown traits read "Something is holding him back".
 - One inbox note when talks turn sour, not one a day.
+
+## Done 2026-11-28
+- `systems/talks.ts`: `talkFactors` names every term of the old sum; `playerChance` is now `oddsFrom(talkFactors)`. The
+  pay and rapport factors are centred (−0.3 and −0.5, with the base raised to 1.4 to match), so an ordinary objection
+  reads below zero. A test pins the odds to the old formula on 500 sample deals.
+- An objection is any known factor at −0.25 or worse (the plan said −0.4, which hid most salary problems).
+- The deal card shows the status under the clubs, and "What's on his mind" chips when opened. The inbox note fires
+  once per problem per deal.
+- Browser check folded into phase 2's.

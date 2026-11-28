@@ -66,6 +66,15 @@ export function DealsScreen() {
   );
 }
 
+const TALK_TONE: Record<NonNullable<DealView['talks']>['status'], string> = {
+  started: 'text-mist-300',
+  smooth: 'text-good-300',
+  close: 'text-good-300',
+  objection: 'text-alert-400',
+  mystery: 'text-flood-300',
+  mixed: 'text-mist-300',
+};
+
 function DealRow({ d, i }: { d: DealView; i: number }) {
   const { navigate } = useGame();
   const cultureOf = useCultureLookup();
@@ -108,6 +117,7 @@ function DealRow({ d, i }: { d: DealView; i: number }) {
             <span>→</span>
             <Crest club={d.club} size={14} /> <span className="text-mist-200">{d.club.name}</span>
           </span>
+          {d.talks && <span className={`mt-0.5 block text-[12px] font-semibold ${TALK_TONE[d.talks.status]}`}>{d.talks.label}</span>}
         </span>
         <span className="hidden text-right text-[12px] text-mist-400 md:block">
           {d.stage === 'negotiating' && d.resolvesOn && (
@@ -139,18 +149,36 @@ function DealRow({ d, i }: { d: DealView; i: number }) {
       </button>
       {open && (
         <div className="grid grid-cols-1 gap-4 bg-black/20 px-4 py-3 md:grid-cols-[1fr_auto]">
-          <ol className="relative space-y-2 border-l border-white/10 pl-4">
-            {d.log.map((l, j) => (
-              <li key={j} className="relative text-[13px]">
-                <span
-                  className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full"
-                  style={{ background: l.tone === 'good' ? 'var(--color-good-400)' : l.tone === 'bad' ? 'var(--color-alert-500)' : 'var(--color-mist-400)' }}
-                />
-                <span className="num mr-2 text-[11px] text-mist-400">{formatDate(l.date)}</span>
-                <span className={l.tone === 'good' ? 'text-good-300' : l.tone === 'bad' ? 'text-alert-400' : 'text-mist-300'}>{l.text}</span>
-              </li>
-            ))}
-          </ol>
+          <div className="min-w-0">
+            {d.talks && (
+              <div className="mb-3">
+                <div className="panel-title mb-1 text-[11px]">What's on his mind</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {d.talks.factors.map((f) => (
+                    <span
+                      key={f.key}
+                      className={`chip text-[11px] ${f.value >= 0 ? 'border-good-400/25 text-good-200' : 'border-alert-500/40 text-alert-400'}`}
+                    >
+                      {f.label}
+                    </span>
+                  ))}
+                  {d.talks.hidden > 0 && <span className="chip text-[11px] text-mist-400">Something you don't know about him</span>}
+                </div>
+              </div>
+            )}
+            <ol className="relative space-y-2 border-l border-white/10 pl-4">
+              {d.log.map((l, j) => (
+                <li key={j} className="relative text-[13px]">
+                  <span
+                    className="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full"
+                    style={{ background: l.tone === 'good' ? 'var(--color-good-400)' : l.tone === 'bad' ? 'var(--color-alert-500)' : 'var(--color-mist-400)' }}
+                  />
+                  <span className="num mr-2 text-[11px] text-mist-400">{formatDate(l.date)}</span>
+                  <span className={l.tone === 'good' ? 'text-good-300' : l.tone === 'bad' ? 'text-alert-400' : 'text-mist-300'}>{l.text}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
           <div className="flex flex-col gap-2 md:w-52">
             {d.player && (
               <button className="btn-ghost text-xs" onClick={() => navigate({ screen: 'player', id: d.player!.id })}>

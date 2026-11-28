@@ -152,6 +152,7 @@ import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/h
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
 import { dressingRoom, latestAbout, storyLine, yourRead } from './systems/unrest';
+import { talkFactors, talkStatus } from './systems/talks';
 import { ANSWERS, WARM, answerPress, gossip, makePeace, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
 import type { AnswerKey, PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
@@ -2917,6 +2918,22 @@ export class Engine {
       reason: d.reason,
       log: d.log,
       rivals: this.rivalInterest(d.playerId),
+      talks:
+        d.stage === 'negotiating' && p
+          ? (() => {
+              const t = talkStatus(s, d);
+              const all = talkFactors(s, d);
+              return {
+                status: t.status,
+                label: t.label,
+                factors: all
+                  .filter((f) => f.known)
+                  .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
+                  .map((f) => ({ key: f.key, label: f.label, value: Math.round(f.value * 10) / 10 })),
+                hidden: all.filter((f) => !f.known).length,
+              };
+            })()
+          : undefined,
     };
   }
 

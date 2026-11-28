@@ -26,7 +26,7 @@ import { estimate, fog } from './knowledge';
 import { ovrAt } from './ratings';
 import { ScoutingError, addLedger } from './scouting';
 import { pressOnSigning } from './press';
-import { unrestKeenness } from './unrest';
+import { oddsFrom, talkFactors, talkStatus } from './talks';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
 import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
@@ -182,30 +182,8 @@ export function signOffProbability(state: GameState, o: ClubOfficial, p: Player,
 
 /** Chance the player (and his club) agree once the buying club is on board, 0–1. */
 export function playerChance(state: GameState, deal: Deal): number {
-  const p = state.players[deal.playerId];
-  if (!p) return 0;
-  const buyer = state.clubs[deal.clubId]!;
-  const seller = p.clubId ? state.clubs[p.clubId] : undefined;
-  const rapport = state.scout?.rapport[p.id] ?? 0;
-  const tierGap = seller ? seller.tier - buyer.tier : 1; // positive: stepping up
-  const ambitious = p.hidden.ambition >= 15;
-  const raise = p.wage > 0 ? deal.wage / p.wage : 2;
-  let x = 0.6 + rapport / 30 + tierGap * (tierGap > 0 ? 0.6 : 1.1) + (raise >= 1.3 ? 0.5 : 0);
-  // Taking a pay cut to move makes him a little less keen (up to a 25% cut).
-  if (raise < 1) x -= (1 - raise) * 2;
-  if (ambitious && tierGap < 0) x -= 1;
-  // A loyal man needs a real reason to leave; a mercenary goes where the money is.
-  if (seller && hasTrait(p, 'loyal')) x -= 0.7;
-  if (hasTrait(p, 'mercenary')) x += raise >= 1.3 ? 0.6 : -0.4;
-  if (!seller) x += 0.8; // free agents want a club
-  if (isNewArrival(p, state.date)) x -= 0.8; // he's only just unpacked
-  x += unrestKeenness(p, state.date); // the paper says he wants out, and it's true
-  if (deal.mandateId !== undefined) x += 1; // his club is pushing him out
-  else if (deal.forEmployer) x += 0.5; // his club is open to offers
-  if (deal.represented) x += 0.6; // you speak for him
-  // Offering more than he asked makes him keener (up to +50% over his demand counts).
-  if (deal.wageDemand && deal.wage > deal.wageDemand) x += clamp((deal.wage / deal.wageDemand - 1) * 2.4, 0, 1.2);
-  return clamp(sigmoid(x), 0.03, 0.97);
+  if (!state.players[deal.playerId]) return 0;
+  return oddsFrom(talkFactors(state, deal));
 }
 
 /**
@@ -545,6 +523,7 @@ export function resolveDeals(state: GameState, date: GameDate) {
       }
     }
     deal.chance = playerChance(state, deal);
+    if (deal.stage === 'negotiating') noteTalks(state, deal, date);
 
     if (deal.stage === 'negotiating' && deal.resolvesOn !== undefined && date >= deal.resolvesOn) {
       const rng = Rng.derive(state.seed, `deal:${deal.id}:resolve`);
@@ -570,6 +549,26 @@ export function resolveDeals(state: GameState, date: GameDate) {
       completeDeal(state, deal, date);
     }
   }
+}
+
+/** When talks turn sour, tell you once per problem, so you know when to step in. */
+function noteTalks(state: GameState, deal: Deal, date: GameDate) {
+  const t = talkStatus(state, deal, date);
+  if (t.status !== 'objection' && t.status !== 'mystery') return;
+  const key = t.factor?.key ?? 'mystery';
+  if (deal.noted?.includes(key)) return;
+  deal.noted = [...(deal.noted ?? []), key];
+  const p = state.players[deal.playerId]!;
+  log(deal, date, `${t.label}.`, 'bad');
+  addNews(state, {
+    date,
+    kind: 'career',
+    forYou: true,
+    title: `Talks with ${p.firstName} ${p.lastName}: ${t.label.toLowerCase()}`,
+    body: `${state.clubs[deal.clubId]!.name} are still talking to him${deal.resolvesOn !== undefined ? `; he decides by ${formatDate(deal.resolvesOn)}` : ''}. See the deal for what you can do.`,
+    playerIds: [p.id],
+    clubIds: [deal.clubId],
+  });
 }
 
 function completeDeal(state: GameState, deal: Deal, date: GameDate) {
