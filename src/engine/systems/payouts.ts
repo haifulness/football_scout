@@ -18,10 +18,10 @@ import { addNews } from './season';
 
 type Mode = Placement['mode'];
 
-export const SIGNING_PCT: Record<Mode, number> = { fulltime: 0.9, freelance: 1.25 };
+export const SIGNING_PCT: Record<Mode, number> = { fulltime: 0.9, freelance: 0.8 };
 export const SIGNING_FLOOR: Record<Mode, Record<ClubTier, number>> = {
   fulltime: { 5: 1_000, 4: 2_800, 3: 3_500, 2: 7_000, 1: 17_500 },
-  freelance: { 5: 1_500, 4: 4_000, 3: 5_000, 2: 10_000, 1: 25_000 },
+  freelance: { 5: 1_000, 4: 2_600, 3: 3_300, 2: 6_500, 1: 16_000 },
 };
 /**
  * Per-match base values at a tier-3 club for a full-time scout. Three kinds: playing (a captain earns a quarter more),
@@ -61,7 +61,7 @@ export function signingBonus(p: { fee: USD; value: USD; tier: ClubTier; ovrGap: 
 
 /**
  * Big fees count for less: the full fee up to $500k, 25% of it from $500k to $5M, 6% above.
- * At 1.25% (freelance) that is 1.25% / 0.31% / 0.075% of each slice: a big deal still pays well, but not a fortune each.
+ * At 0.8% (freelance) that is 0.8% / 0.2% / 0.048% of each slice: a big deal still pays well, but not a fortune each.
  */
 export function taperedFee(fee: number): number {
   const a = Math.min(fee, 500_000);

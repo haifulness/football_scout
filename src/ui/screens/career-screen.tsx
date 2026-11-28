@@ -345,7 +345,9 @@ function EmploymentPanel({ c }: { c: CareerView }) {
               <Crest club={cl} size={24} />
               <button className="min-w-0 flex-1 text-left hover:text-grass-300" onClick={() => navigate({ screen: 'club', id: cl.id })}>
                 <span className="block truncate font-semibold">{cl.name}</span>
-                <span className="block text-[11px] text-mist-400">{cl.cityName}</span>
+                <span className="block text-[11px] text-mist-400">
+                  {cl.cityName} · <span title="Their monthly retainer: paid on the 1st, signings or not">{formatUSD(cl.retainer)}/month</span>
+                </span>
               </button>
               <ReviewChip r={cl.review} />
               <TrustBar value={cl.trust} />

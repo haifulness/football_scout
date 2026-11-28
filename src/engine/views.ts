@@ -999,6 +999,8 @@ export interface ClubWorkView {
   canPropose: boolean;
   proposeReason?: string;
   signings: number;
+  /** Freelance: what they'd pay you each month as a client. */
+  retainer?: USD;
 }
 
 export interface OfferView {
@@ -1040,6 +1042,8 @@ export interface CareerView {
         clients: (ClubBadge & {
           cityName: string;
           trust: number;
+          /** What they pay you each month, signings or not. */
+          retainer: USD;
           /** How their next quarterly review is shaping up, including the best rival who brought them players. */
           review: {
             outlook: 'delighted' | 'satisfied' | 'at-risk' | 'leaving';

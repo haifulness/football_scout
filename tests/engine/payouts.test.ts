@@ -77,12 +77,12 @@ describe('signing bonus', () => {
   it('is a share of the fee, more for a bigger gap, never below the tier floor, zero for prospects', () => {
     const base = { fee: usd(10_000_000), value: usd(9_000_000), tier: 2 as const, ovrGap: 0, mode: 'freelance' as const, prospect: false };
     // A $10M fee counts as $500k + 25% of the next $4.5M + 6% of the last $5M = $1.925M (big fees taper).
-    expect(signingBonus(base)).toBe(24_063); // 1.25% of $1.925M
-    expect(signingBonus({ ...base, ovrGap: 3 })).toBe(31_281); // ×1.3
-    expect(signingBonus({ ...base, ovrGap: 30 })).toBe(36_094); // capped ×1.5
+    expect(signingBonus(base)).toBe(15_400); // 0.8% of $1.925M
+    expect(signingBonus({ ...base, ovrGap: 3 })).toBe(20_020); // ×1.3
+    expect(signingBonus({ ...base, ovrGap: 30 })).toBe(23_100); // capped ×1.5
     expect(signingBonus({ ...base, mode: 'fulltime' })).toBe(17_325); // 0.9%
-    expect(signingBonus({ ...base, fee: usd(800_000), tier: 3 })).toBe(7_188); // $500k + 25% of $300k = $575k at 1.25%
-    expect(signingBonus({ ...base, fee: usd(0), value: usd(10_000), tier: 5 })).toBe(1_500); // free agent → floor
+    expect(signingBonus({ ...base, fee: usd(800_000), tier: 3 })).toBe(4_600); // $500k + 25% of $300k = $575k at 0.8%
+    expect(signingBonus({ ...base, fee: usd(0), value: usd(10_000), tier: 5 })).toBe(1_000); // free agent → floor
     expect(signingBonus({ ...base, prospect: true })).toBe(0);
   });
 });
@@ -119,7 +119,7 @@ describe('payouts in the season', () => {
     advanceDays(w, 30);
     const pl = w.placements[0]!;
     expect(pl.bonusPaid).toBe(true);
-    expect(pl.bonus).toBeGreaterThanOrEqual(10_000); // tier-2 freelance floor
+    expect(pl.bonus).toBeGreaterThanOrEqual(6_500); // tier-2 freelance floor
     expect(w.ledger.some((l) => l.kind === 'signing-bonus')).toBe(true);
     expect(pl.endedOn).toBeUndefined();
     if (w.players[pid]!.stats.apps > 0) {

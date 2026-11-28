@@ -227,7 +227,8 @@ export type LedgerKind =
   | 'tax'
   | 'academy'
   | 'training-fee'
-  | 'sell-on';
+  | 'sell-on'
+  | 'retainer';
 
 /** How a full-time contract weighs pay against bonuses, and whether you took an extra season. */
 export interface ContractTerms {

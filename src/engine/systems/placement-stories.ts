@@ -156,7 +156,7 @@ function wantsOut(state: GameState, pl: Placement, p: Player, date: GameDate) {
       kind: 'career',
       link: 'missions',
       title: `${name(p)} wants out: ${club.name} ask you to sell him`,
-      body: `He has handed in a transfer request. You brought him here, so the club turns to you: asking ${formatUSD(mandate.askingFee)}, your commission ${mandate.commissionPct}%. Answer by ${formatDate(mandate.acceptBy)} in Missions.`,
+      body: `He has handed in a transfer request. You brought him here, so the club turns to you: asking ${formatUSD(mandate.askingFee)}, your commission ${mandate.commissionPct}% (less on the part of the fee above $500k). Answer by ${formatDate(mandate.acceptBy)} in Missions.`,
       playerIds: [p.id],
       clubIds: [club.id],
     });

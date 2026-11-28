@@ -19,6 +19,7 @@ import { ScoutingError, addLedger } from './scouting';
 import { addNews } from './season';
 import { positionalAverage } from './squad-needs';
 import { isNewArrival } from './transfers';
+import { taperedFee } from './payouts';
 
 /**
  * The freelance market:
@@ -45,9 +46,9 @@ export const EMPLOYER_MANDATES = 2;
 /** Full-time: the least a sale for your employer pays, by its tier (small clubs sell for small fees). */
 export const EMPLOYER_SALE_FLOOR: Record<ClubTier, number> = { 5: 500, 4: 1_400, 3: 1_750, 2: 3_500, 1: 8_750 };
 
-/** Your commission on a sale at this fee. */
+/** Your commission on a sale at this fee: the rate on the same sliding scale as a signing (big fees count for less). */
 export function mandateCommission(state: GameState, m: Mandate, fee: number): USD {
-  const pct = Math.round((fee * m.commissionPct) / 100);
+  const pct = Math.round((taperedFee(fee) * m.commissionPct) / 100);
   return usd(m.employer ? Math.max(pct, EMPLOYER_SALE_FLOOR[state.clubs[m.clubId]!.tier]) : pct);
 }
 
@@ -394,7 +395,7 @@ export function offerMandate(state: GameState, club: Club, rng: Rng, forEmployer
     kind: 'career',
     link: 'missions',
     title: `Selling mandate: ${club.name} want ${pick.p.firstName} ${pick.p.lastName} sold`,
-    body: `"${pick.reason}" Asking ${formatUSD(mandate.askingFee)}, your commission ${formatUSD(mandateCommission(state, mandate, mandate.askingFee))} (${mandate.commissionPct}%)${clubId === employer ? ' on top of your salary. You can pitch him to any club' : ''}. Accept by ${formatDate(mandate.acceptBy)} in Missions.`,
+    body: `"${pick.reason}" Asking ${formatUSD(mandate.askingFee)}, your commission ${formatUSD(mandateCommission(state, mandate, mandate.askingFee))} (${mandate.commissionPct}%, less on the part of the fee above $500k)${clubId === employer ? ' on top of your salary. You can pitch him to any club' : ''}. Accept by ${formatDate(mandate.acceptBy)} in Missions.`,
     clubIds: [club.id],
     countryId: club.countryId,
     playerIds: [pick.p.id],

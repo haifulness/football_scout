@@ -37,7 +37,7 @@ import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isN
  * 3. The official you pitched to decides (their priorities, your relationship).
  *    If they say no you may go over their head to the other one, once.
  * 4. Negotiations run 1–2 weeks; then the player and his club decide.
- * 5. It completes in a transfer window (or is agreed and completes when one opens).
+ * 5. It completes in a transfer window (or is agreed and completes when one opens). A free agent signs any time.
  */
 
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
@@ -514,7 +514,10 @@ export function hijackDeal(state: GameState, deal: Deal, reason: string) {
   event(state, deal, 'hijacked', p ? `${p.firstName} ${p.lastName}: ${reason}` : reason);
 }
 
-/** Daily: resolve negotiations, complete agreed deals when a window is open, notice hijacks. */
+/** A move can be registered now: a window is open, or he's a free agent (they can sign any time). */
+export const canRegister = (deal: Deal, date: GameDate) => isTransferWindow(date) || !deal.sellingClubId;
+
+/** Daily: resolve negotiations, complete agreed deals when they can be registered, notice hijacks. */
 export function resolveDeals(state: GameState, date: GameDate) {
   for (const deal of state.deals) {
     if (!OPEN_STAGES.has(deal.stage)) continue;
@@ -543,7 +546,7 @@ export function resolveDeals(state: GameState, date: GameDate) {
     if (deal.stage === 'negotiating' && deal.resolvesOn !== undefined && date >= deal.resolvesOn) {
       const rng = Rng.derive(state.seed, `deal:${deal.id}:resolve`);
       if (rng.next() < deal.chance) {
-        if (isTransferWindow(date)) completeDeal(state, deal, date);
+        if (canRegister(deal, date)) completeDeal(state, deal, date);
         else {
           deal.stage = 'agreed';
           if (deal.mandateId !== undefined) onMandateSecured(state, deal);
@@ -560,7 +563,7 @@ export function resolveDeals(state: GameState, date: GameDate) {
         log(deal, date, `Collapsed: ${deal.reason}`, 'bad');
         event(state, deal, 'failed', `${p.firstName} ${p.lastName}: ${deal.reason}`);
       }
-    } else if (deal.stage === 'agreed' && isTransferWindow(date)) {
+    } else if (deal.stage === 'agreed' && canRegister(deal, date)) {
       completeDeal(state, deal, date);
     }
   }

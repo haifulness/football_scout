@@ -142,7 +142,7 @@ function MandateCard({ m, i }: { m: MandateView; i: number }) {
       )}
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         <Figure label="Asking" value={formatUSD(m.askingFee)} />
-        <Figure label="Cut" value={`${m.commissionPct}%`} />
+        <Figure label="Cut" value={`${m.commissionPct}%, less above $500k`} />
         <Figure label="Commission" value={formatUSD(m.commission)} accent />
       </div>
       {m.status === 'active' && m.deadline !== undefined && (

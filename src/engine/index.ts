@@ -27,7 +27,7 @@ import { TRAITS_REVEAL_LEVEL, VIDEO_KNOWLEDGE_CAP, attributeRanges, estimate, fo
 import { TRAIT_INFO, characterOf, characterView, knownTraits } from './systems/character';
 import { aftercareCheck, isSettling, settleForecast, settlePenalty } from './systems/settling';
 import { taxDay, taxFor, weeklyLiving } from './systems/overheads';
-import { clientReview, nextReview } from './systems/client-review';
+import { clientReview, nextReview, retainerOf } from './systems/client-review';
 import { agenciesIn, matchOffer, releaseToRival } from './systems/rival-agencies';
 import { activeSmear, headToHead, isNemesis, nemesisOf } from './systems/nemesis';
 import { ROUND_LABEL, groupTable } from './systems/tournaments';
@@ -273,6 +273,7 @@ const LEDGER_LABELS: Record<string, string> = {
   academy: 'Academies',
   'training-fee': 'Training fees',
   'sell-on': 'Sell-on shares',
+  retainer: 'Client retainers',
 };
 
 const isInbox = isInboxItem;
@@ -1273,6 +1274,7 @@ export class Engine {
                 return {
                   ...badgeCity(id),
                   trust: clubTrust(s, id),
+                  retainer: retainerOf(s, id),
                   review: {
                     outlook: y.outlook,
                     score: y.score,
@@ -3670,7 +3672,7 @@ export class Engine {
     const e = s.scout!.employment;
     const status = e.mode === 'fulltime' ? (e.clubId === clubId ? 'employer' : 'none') : e.clients.includes(clubId) ? 'client' : 'none';
     const check = agreementCheck(s, clubId);
-    return { status, trust: clubTrust(s, clubId), reasons: standingReasons(s, clubId).map((r) => ({ label: r.label, value: Math.round(r.value) })), canPropose: check.ok, proposeReason: check.reason, signings: clubRecord(s.scout!, clubId).signings };
+    return { status, trust: clubTrust(s, clubId), reasons: standingReasons(s, clubId).map((r) => ({ label: r.label, value: Math.round(r.value) })), canPropose: check.ok, proposeReason: check.reason, signings: clubRecord(s.scout!, clubId).signings, retainer: s.scout!.employment.mode === 'freelance' ? retainerOf(s, clubId) : undefined };
   }
 
   private official(o: ClubOfficial): OfficialView {

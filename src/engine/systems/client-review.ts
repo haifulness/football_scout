@@ -10,6 +10,8 @@ import { nemesisScored } from './nemesis';
 import { ovrAt } from './ratings';
 import { rivalName } from './rivals';
 import { addNews } from './season';
+import { addLedger } from './scouting';
+import { usd, type USD } from '../core/money';
 
 /**
  * Every quarter (1 January, April, July, October) each club you scout for freelance looks back at its last year
@@ -156,6 +158,34 @@ function reasonOf(y: ClientReview): string {
 }
 
 /** The 1st of January, April, July and October: every freelance client reviews its year with you. */
+// ── Retainers ───────────────────────────────────────────────────────────
+
+/** A client's monthly retainer by tier (top flight first), before the country's wealth. */
+const RETAINER_BY_TIER = [800, 500, 300, 200, 120];
+/** A new client pays from his first full month. */
+const RETAINER_AFTER_DAYS = 28;
+
+/** What this client pays you each month for keeping an eye out, win or lose. */
+export function retainerOf(state: GameState, clubId: ClubId): USD {
+  const club = state.clubs[clubId];
+  if (!club) return usd(0);
+  const base = RETAINER_BY_TIER[Math.min(club.tier, RETAINER_BY_TIER.length) - 1]!;
+  const wealth = clamp(state.countries[club.countryId]?.wealthIndex ?? 1, 0.5, 1.5);
+  return usd(Math.round((base * wealth) / 50) * 50);
+}
+
+/** The 1st of the month (freelance): each client who has had you for a month pays the retainer. */
+export function payRetainers(state: GameState, date: GameDate) {
+  const scout = state.scout;
+  if (!scout || state.careerOver || scout.employment.mode !== 'freelance' || toParts(date).day !== 1) return;
+  for (const clubId of scout.employment.clients) {
+    const since = scout.clientSince?.[clubId];
+    if (since !== undefined && date - since < RETAINER_AFTER_DAYS) continue;
+    const amount = retainerOf(state, clubId);
+    if (amount > 0) addLedger(state, { amount, kind: 'retainer', label: `Retainers (${scout.employment.clients.length} client${scout.employment.clients.length > 1 ? 's' : ''})` }, { merge: true });
+  }
+}
+
 export function reviewClients(state: GameState, date: GameDate) {
   const scout = state.scout;
   if (!scout || state.careerOver || scout.employment.mode !== 'freelance') return;

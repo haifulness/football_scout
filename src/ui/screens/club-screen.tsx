@@ -343,6 +343,7 @@ function OfficialCard({ official, club }: { official: OfficialView; club: ClubVi
               }}
             >
               Propose a scouting agreement · {official.meeting.metToday ? 'same day' : '1 day'}
+              {club.work.retainer !== undefined && ` · ${formatUSD(club.work.retainer)}/month retainer`}
             </button>
           )}
           {error && <div className="mt-1 text-[11px] text-alert-400">{error}</div>}
