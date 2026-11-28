@@ -151,7 +151,7 @@ import { VERDICT_LABEL, type ScoutReport, type Verdict } from './model/report';
 import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/hunts';
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
-import { ANSWERS, WARM, answerPress, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
+import { ANSWERS, WARM, answerPress, gossip, makePeace, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
 import type { AnswerKey, PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
 import { DELEGATE_SKILL, MAX_DELEGATE_PITCHES, MAX_LEADS, STAFF_CUT, delegateCheck, delegateMandate, delegateMission, delegateSaleCheck, recallJob } from './systems/delegation';
@@ -2628,6 +2628,7 @@ export class Engine {
       poolFits,
       rumours: rumours.slice(0, 5),
       pressOpen: pressOpen(s),
+      gossip: gossip(s),
       aboutYou: (s.scout!.press?.open ? s.scout!.press.items : []).filter((i) => s.date - i.date < 7).map((i) => this.pressItemView(i, i.value)),
     };
   }
@@ -2672,6 +2673,10 @@ export class Engine {
       reasons: pressReasons(s)
         .slice(0, 6)
         .map((x) => this.pressItemView(x.item, x.value)),
+      feud: (() => {
+        const f = open ? s.scout!.press?.feud : undefined;
+        return f && { ...f, nemesis: s.scout!.nemesis?.rivalId === f.rivalId };
+      })(),
       question: (() => {
         const q = open ? s.scout!.press?.question : undefined;
         return q && { reporter: q.reporter, text: q.text, expiresOn: q.expiresOn, answers: ANSWERS[q.kind] };
@@ -2685,6 +2690,10 @@ export class Engine {
 
   answerPress(answer: AnswerKey) {
     answerPress(this.s, answer);
+  }
+
+  makePeace() {
+    makePeace(this.s);
   }
 
   private rivalInterest(playerId: PlayerId): RivalInterestView[] {

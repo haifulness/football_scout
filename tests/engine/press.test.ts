@@ -157,3 +157,58 @@ describe('press questions', () => {
     expect(w.scout!.press!.hitBacks?.[0]?.rivalId).toBe(r.id);
   });
 });
+
+describe('leaks, feuds and printed rumours', () => {
+  it('a quiet scout never leaks; an open one may, which costs 5% and can draw a rival', async () => {
+    const { pressTick } = await import('../../src/engine/systems/press');
+    const { toParts } = await import('../../src/engine/core/calendar');
+    const w = setup();
+    const { club, p } = someone(w);
+    const buyer = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === 2)!;
+    const deal = { id: 1, playerId: p.id, clubId: buyer.id, sellingClubId: club.id, position: p.naturalPosition, stage: 'negotiating', fee: usd(10_000_000), log: [] } as never as import('../../src/engine/model/deal').Deal;
+    w.deals.push(deal);
+    let d = w.date;
+    const mondays: number[] = [];
+    while (mondays.length < 60) {
+      if (toParts(d).weekday === 1) mondays.push(d);
+      d = addDays(d, 1);
+    }
+    for (const m of mondays) pressTick(w, m as never);
+    expect(deal.leaked).toBeUndefined();
+    setPressOpen(w, true);
+    for (const m of mondays) pressTick(w, m as never);
+    expect(deal.leaked).toBe(true);
+    expect(deal.fee).toBe(10_500_000);
+    expect(w.scout!.press!.items.some((i) => i.kind === 'leak')).toBe(true);
+  });
+
+  it('two jabs in a month start a feud; peace ends it for 2 press', async () => {
+    const { pressOnTakenChase, makePeace, feudWith } = await import('../../src/engine/systems/press');
+    const w = setup();
+    setPressOpen(w, true);
+    const { club, p, name } = someone(w);
+    const r = w.rivals[0]!;
+    pressOnTakenChase(w, r, { playerId: p.id, playerName: name, clubId: club.id }, w.date);
+    expect(feudWith(w)).toBeUndefined();
+    pressOnTakenChase(w, r, { playerId: p.id, playerName: name, clubId: club.id }, addDays(w.date, 10));
+    expect(feudWith(w)).toBe(r.id);
+    const before = pressStanding(w);
+    makePeace(w);
+    expect(feudWith(w)).toBeUndefined();
+    expect(pressStanding(w) - before).toBeCloseTo(-2);
+  });
+
+  it('a printed rumour can be denied, which clears most of it at the club', async () => {
+    const { pressOnSmear, answerPress } = await import('../../src/engine/systems/press');
+    const w = setup();
+    setPressOpen(w, true);
+    const { club } = someone(w);
+    const r = w.rivals[0]!;
+    w.scout!.smears = { [club.id]: { rivalId: r.id, date: w.date, amount: 10 } };
+    pressOnSmear(w, r, club.id, w.date);
+    expect(w.scout!.press!.question?.kind).toBe('smear');
+    answerPress(w, 'deny');
+    expect(w.scout!.smears![club.id]!.amount).toBe(5);
+    expect(w.scout!.smears![club.id]!.cleared).toBe(true);
+  });
+});

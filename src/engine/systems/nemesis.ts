@@ -4,7 +4,7 @@ import { Rng, clamp } from '../core/rng';
 import type { RivalScout } from '../model/rival';
 import type { GameState } from '../model/world-state';
 import { addNews } from './season';
-import { pressOnSeason, rumourSticks } from './press';
+import { feudWith, pressOnSeason, pressOnSmear, rumourSticks } from './press';
 
 /**
  * One rival makes it personal. Early in your career a scout of about your standing notices you; from then on he
@@ -80,13 +80,15 @@ export function nemesisSeason(state: GameState, date: GameDate) {
   const won = h.you > h.him || (h.you === h.him && scout.reputation >= r.reputation);
   const year = toParts(date).year - 1;
   n.history = [{ year, you: h.you, him: h.him, won }, ...n.history].slice(0, 10);
+  // A feud in the papers doubles what's at stake.
+  const stake = feudWith(state) === r.id ? 2 : 1;
   if (won) {
     n.won++;
-    scout.reputation = clamp(scout.reputation + WIN_REP, 0, 100);
+    scout.reputation = clamp(scout.reputation + WIN_REP * stake, 0, 100);
     r.reputation = clamp(r.reputation - 1, 0, 100);
   } else {
     n.lost++;
-    scout.reputation = clamp(scout.reputation - LOSE_REP, 0, 100);
+    scout.reputation = clamp(scout.reputation - LOSE_REP * stake, 0, 100);
     r.reputation = clamp(r.reputation + 2, 0, 100);
   }
   addNews(state, {
@@ -95,7 +97,7 @@ export function nemesisSeason(state: GameState, date: GameDate) {
     forYou: true,
     link: 'rivals',
     title: won ? `You beat ${name(r)} this season` : `${name(r)} had the better season`,
-    body: `Signings: you ${h.you}, ${name(r)} ${h.him}.${n.steals ? ` He took ${n.steals} deal${n.steals > 1 ? 's' : ''} off you.` : ''}${n.clientsTaken ? ` He took ${n.clientsTaken} client${n.clientsTaken > 1 ? 's' : ''} from you.` : ''} ${won ? `The circuit notices (+${WIN_REP} reputation).` : `People talk about him, not you (−${LOSE_REP} reputation).`}`,
+    body: `Signings: you ${h.you}, ${name(r)} ${h.him}.${n.steals ? ` He took ${n.steals} deal${n.steals > 1 ? 's' : ''} off you.` : ''}${n.clientsTaken ? ` He took ${n.clientsTaken} client${n.clientsTaken > 1 ? 's' : ''} from you.` : ''} ${won ? `The circuit notices (+${WIN_REP * stake} reputation${stake > 1 ? ', doubled by the feud' : ''}).` : `People talk about him, not you (−${LOSE_REP * stake} reputation${stake > 1 ? ', doubled by the feud' : ''}).`}`,
   });
   pressOnSeason(state, r, won, date);
   n.steals = 0;
@@ -172,6 +174,7 @@ function spreadRumour(state: GameState, r: RivalScout, rng: Rng, date: GameDate)
     body: `${name(r)} has been telling people at ${club.name} that your players don't last. The coach is cooler with you (−${SMEAR_STANDING} standing). Meet him to set the record straight before ${formatDate(addDays(date, SMEAR_DAYS))}, when it fades on its own.`,
     clubIds: [clubId],
   });
+  pressOnSmear(state, r, clubId, date);
 }
 
 /** Monthly: the nemesis appears, keeps pace with you, and plays dirty. */
@@ -205,6 +208,6 @@ export function nemesisTick(state: GameState, date: GameDate) {
   if (day === 15) {
     const rng = Rng.derive(state.seed, `smears:${date}`);
     const nemesis = nemesisOf(state);
-    if (nemesis && rng.chance(0.2)) spreadRumour(state, nemesis, rng, date);
+    if (nemesis && rng.chance(feudWith(state) === nemesis.id ? 0.35 : 0.2)) spreadRumour(state, nemesis, rng, date);
   }
 }

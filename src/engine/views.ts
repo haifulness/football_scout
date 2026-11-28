@@ -1049,12 +1049,14 @@ export interface PressView {
   effect?: string;
   /** The stories still moving your standing, biggest first. */
   reasons: PressItemView[];
+  /** Your war of words with a rival, if any. */
+  feud?: { rivalId: number; name: string; since: GameDate; until: GameDate; nemesis: boolean };
   /** A reporter waiting for your answer. */
   question?: {
     reporter: string;
     text: string;
     expiresOn: GameDate;
-    answers: { key: 'talk-up' | 'credit' | 'back' | 'admit' | 'blame' | 'rise' | 'hit-back' | 'own' | 'point' | 'none'; label: string; effect: string }[];
+    answers: { key: 'talk-up' | 'credit' | 'back' | 'admit' | 'blame' | 'rise' | 'hit-back' | 'own' | 'point' | 'deny' | 'none'; label: string; effect: string }[];
   };
 }
 
@@ -1583,6 +1585,8 @@ export interface GazetteView {
   aboutYou: PressItemView[];
   /** You're open to the media. */
   pressOpen: boolean;
+  /** A line or two of gossip about your week (flavour only). */
+  gossip: string[];
   /** The paper's own pages. */
   leagueName?: string;
   front: FrontPage;

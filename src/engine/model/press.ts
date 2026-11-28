@@ -2,7 +2,7 @@ import type { GameDate } from '../core/calendar';
 import type { ClubId, PlayerId } from '../core/ids';
 
 /** What a story in the press is about. */
-export type PressKind = 'big-signing' | 'hit' | 'flop' | 'undercut' | 'rules' | 'client-lost' | 'season-won' | 'season-lost';
+export type PressKind = 'big-signing' | 'hit' | 'flop' | 'undercut' | 'rules' | 'client-lost' | 'season-won' | 'season-lost' | 'leak' | 'smear' | 'feud' | 'peace';
 
 /** One thing said about you in the paper. */
 export interface PressItem {
@@ -21,8 +21,8 @@ export interface PressItem {
 }
 
 /** The kinds of question a reporter puts to you. */
-export type QuestionKind = 'signing' | 'flop' | 'rival' | 'setback';
-export type AnswerKey = 'talk-up' | 'credit' | 'back' | 'admit' | 'blame' | 'rise' | 'hit-back' | 'own' | 'point' | 'none';
+export type QuestionKind = 'signing' | 'flop' | 'rival' | 'setback' | 'smear';
+export type AnswerKey = 'talk-up' | 'credit' | 'back' | 'admit' | 'blame' | 'rise' | 'hit-back' | 'own' | 'point' | 'deny' | 'none';
 
 /** A reporter wants a word, about something that just happened. */
 export interface PressQuestion {
@@ -56,4 +56,6 @@ export interface PressState {
   provoked?: number;
   /** When you hit back at a rival in print (the start of a feud). */
   hitBacks?: { rivalId?: number; name: string; date: GameDate }[];
+  /** A war of words with one rival: until the season ends, or you make peace. */
+  feud?: { rivalId: number; name: string; since: GameDate; until: GameDate };
 }

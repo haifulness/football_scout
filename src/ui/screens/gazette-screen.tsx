@@ -46,7 +46,13 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'you', label: 'You in the papers' },
   { id: 'wanted', label: 'Wanted' },
 ];
-const ROLE: Record<GazetteView['aboutYou'][number]['role'], string> = { rival: 'rival scout', pundit: 'pundit', reporter: 'reporter', agency: 'rival agency', you: 'speaking to the Touchline' };
+const ROLE: Record<GazetteView['aboutYou'][number]['role'], string> = {
+  rival: 'rival scout',
+  pundit: 'pundit',
+  reporter: 'reporter',
+  agency: 'rival agency',
+  you: 'speaking to the Touchline',
+};
 
 /** The Touchline: a weekly paper written from what happened, with the needs pages at the back. */
 export function GazetteScreen() {
@@ -104,7 +110,9 @@ export function GazetteScreen() {
           {
             id: 'you' as const,
             label: 'You in the papers',
-            teaser: g.aboutYou.length ? `${g.aboutYou[0]!.speaker} on you${g.aboutYou.length > 1 ? ` · ${g.aboutYou.length} stories` : ''}` : 'Nothing about you this week',
+            teaser: g.aboutYou.length
+              ? `${g.aboutYou[0]!.speaker} on you${g.aboutYou.length > 1 ? ` · ${g.aboutYou.length} stories` : ''}`
+              : 'Nothing about you this week',
           },
         ]
       : []),
@@ -118,7 +126,10 @@ export function GazetteScreen() {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5">
       <Masthead g={g} />
-      <nav className="sticky top-0 z-10 -mt-2 flex min-w-0 max-w-full gap-1 overflow-x-auto border-y border-white/10 bg-night-950/90 py-1.5 backdrop-blur" aria-label="Sections">
+      <nav
+        className="sticky top-0 z-10 -mt-2 flex min-w-0 max-w-full gap-1 overflow-x-auto border-y border-white/10 bg-night-950/90 py-1.5 backdrop-blur"
+        aria-label="Sections"
+      >
         {SECTIONS.filter((x) => x.id !== 'you' || g.pressOpen).map((x) => (
           <button
             key={x.id}
@@ -346,38 +357,49 @@ export function GazetteScreen() {
       )}
 
       {section === 'you' && (
-        <Column kicker="The circuit" title="What they're saying about you" byline={by('pundit')} wide>
-          {g.aboutYou.length === 0 ? (
-            <Empty>Nobody had anything to say about you this week. Big signings, hits and flops get written about.</Empty>
-          ) : (
-            <ul className="divide-y divide-white/[0.05]">
-              {g.aboutYou.map((x) => (
-                <li key={x.id} className="py-3">
-                  <blockquote className="border-l-4 border-flood-500/60 pl-3 font-serif text-[18px] italic leading-snug text-mist-50">“{x.quote}”</blockquote>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[12px] text-mist-400">
-                    <span>
-                      <b className="text-mist-200">{x.speaker}</b>, {ROLE[x.role]}
-                    </span>
-                    {x.club && (
-                      <button className="flex items-center gap-1 hover:text-grass-300" onClick={() => openClub(x.club!.id)}>
-                        <Crest club={x.club} size={14} /> {x.club.shortName}
-                      </button>
-                    )}
-                    {x.player && (
-                      <button className="hover:text-grass-300" onClick={() => openPlayer(x.player!.id)}>
-                        {x.player.name}
-                      </button>
-                    )}
-                    <span className={x.value >= 0 ? 'text-good-300' : 'text-alert-400'}>
-                      {x.value > 0 ? '+' : ''}
-                      {x.value} press
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+        <div className="flex flex-col gap-6">
+          <Column kicker="The circuit" title="What they're saying about you" byline={by('pundit')} wide>
+            {g.aboutYou.length === 0 ? (
+              <Empty>Nobody had anything to say about you this week. Big signings, hits and flops get written about.</Empty>
+            ) : (
+              <ul className="divide-y divide-white/[0.05]">
+                {g.aboutYou.map((x) => (
+                  <li key={x.id} className="py-3">
+                    <blockquote className="border-l-4 border-flood-500/60 pl-3 font-serif text-[18px] italic leading-snug text-mist-50">“{x.quote}”</blockquote>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[12px] text-mist-400">
+                      <span>
+                        <b className="text-mist-200">{x.speaker}</b>, {ROLE[x.role]}
+                      </span>
+                      {x.club && (
+                        <button className="flex items-center gap-1 hover:text-grass-300" onClick={() => openClub(x.club!.id)}>
+                          <Crest club={x.club} size={14} /> {x.club.shortName}
+                        </button>
+                      )}
+                      {x.player && (
+                        <button className="hover:text-grass-300" onClick={() => openPlayer(x.player!.id)}>
+                          {x.player.name}
+                        </button>
+                      )}
+                      <span className={x.value >= 0 ? 'text-good-300' : 'text-alert-400'}>
+                        {x.value > 0 ? '+' : ''}
+                        {x.value} press
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Column>
+          {g.gossip.length > 0 && (
+            <Column kicker="Overheard" title="Gossip" byline={by('corner')}>
+              <ul className="space-y-2 font-serif text-[15px] italic text-mist-200">
+                {g.gossip.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </Column>
           )}
-        </Column>
+        </div>
       )}
 
       {section === 'coaches' && (

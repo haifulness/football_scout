@@ -44,6 +44,8 @@ export interface Deal {
   clubLevelRejection?: boolean;
   /** Pitched by one of your assistants on a brief you handed him (he takes a cut). */
   delegatedTo?: number;
+  /** Word of it reached the paper (once per deal). */
+  leaked?: true;
   /** The board had its say on a big signing (after the coach's yes). */
   boardChecked?: boolean;
   /** The board blocked the money. */

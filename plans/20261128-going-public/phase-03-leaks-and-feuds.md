@@ -34,3 +34,18 @@ smear stories, deny), `systems/deals.ts` (asking price after a leak), `newspaper
 - A leak can start a rival pursuit and raises the asking price; feuds double the head-to-head and end on 1 July or on
   peace; deny clears the smear to 5.
 - Balance: open with no comment stays within 5% of quiet.
+
+## Done 2026-11-28
+- **Leaks:** only deals in talks leak (hunts don't), about 8–16% a week by fee, once per deal, one a week at most.
+  A leak puts 5% on the asking price and can send a freelance rival whose client needs the position after the
+  player, with a head start.
+- **Feuds:** start when you hit back at a rival, or when one jabs at you twice within 30 days. A feud lasts until the
+  season ends, and always at least 60 days. During it he has a go at you most weeks (each jab can bring a question).
+  If he's your nemesis, his rumours come more often (35% a month instead of 20%) and the head-to-head counts
+  double. "Make peace" on the press card ends it for −2 press.
+- **Printed rumours:** the nemesis's smear also runs in the paper (−2 press) with a "Deny it" answer (+2 press; the
+  smear drops to 5, as if you'd met the coach).
+- **Gossip:** up to two flavour lines in "You in the papers": dinner with a president you met this week, being
+  abroad, six weeks without a signing.
+- Browser check: a staged feud showed the banner with "Make peace" and the rival question; the Touchline showed the
+  jab and a gossip line. No console errors. Suite: 370 passing.

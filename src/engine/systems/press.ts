@@ -1,4 +1,4 @@
-import { CAREER_START, addDays, type GameDate } from '../core/calendar';
+import { CAREER_START, addDays, makeDate, toParts, type GameDate } from '../core/calendar';
 import type { ClubId, PlayerId } from '../core/ids';
 import { Rng, clamp } from '../core/rng';
 import type { AnswerKey, PressItem, PressKind, PressQuestion, PressState, QuestionKind } from '../model/press';
@@ -8,6 +8,8 @@ import { bylines } from './newspaper';
 import { addNews } from './season';
 import { ScoutingError } from './scouting';
 import { isUnlocked } from './unlocks';
+import { SMEAR_CLEARED } from './nemesis';
+import { squadNeeds } from './squad-needs';
 
 /**
  * The press. Once you open your door to them, the paper writes about you: rivals congratulate you, doubt you, and
@@ -140,6 +142,11 @@ function record(state: GameState, story: Story, date: GameDate = state.date) {
     p.provoked = undefined;
   }
   p.items = [{ id: p.nextId++, date, ...story }, ...p.items.filter((i) => date - i.date < KEEP_DAYS)].slice(0, KEEP_MAX);
+  // Twice in a month from the same man and it's a feud.
+  if (story.role === 'rival' && story.value < 0 && story.rivalId !== undefined && !p.feud) {
+    const jabs = p.items.filter((i) => i.role === 'rival' && i.value < 0 && i.rivalId === story.rivalId && date - i.date < 30).length;
+    if (jabs >= 2) startFeud(state, story.rivalId, story.speaker, date);
+  }
   if (story.role !== 'you') maybeAsk(state, story, date);
 }
 
@@ -297,6 +304,8 @@ const QUESTION_OF: Partial<Record<PressKind, QuestionKind>> = {
   rules: 'rival',
   'client-lost': 'setback',
   'season-lost': 'setback',
+  smear: 'smear',
+  feud: 'rival',
 };
 
 /** The answers to each kind of question, with what each does (shown on the button). */
@@ -314,6 +323,10 @@ export const ANSWERS: Record<QuestionKind, { key: AnswerKey; label: string; effe
   rival: [
     { key: 'rise', label: 'Rise above it', effect: '+2 press' },
     { key: 'hit-back', label: 'Hit back', effect: '+1 press; he answers in the next issue' },
+    { key: 'none', label: 'No comment', effect: 'Nothing changes' },
+  ],
+  smear: [
+    { key: 'deny', label: 'Deny it', effect: '+2 press; the coach hears your side and the rumour costs you less' },
     { key: 'none', label: 'No comment', effect: 'Nothing changes' },
   ],
   setback: [
@@ -339,6 +352,7 @@ function maybeAsk(state: GameState, story: Story, date: GameDate) {
     signing: `${pn} to ${club?.name ?? 'his new club'}: how good is he going to be?`,
     flop: `${pn} hasn't worked out at ${club?.name ?? 'his club'}. What went wrong?`,
     rival: `${story.speaker} has been talking about you. Anything to say back?`,
+    smear: `${story.speaker === reporter(state, date) ? 'Sources' : story.speaker} say your players don't last${club ? ` at ${club.name}` : ''}. True?`,
     setback: `${club ? `${club.name} have let you go` : 'A hard season'}. What happened?`,
   }[kind];
   p.question = {
@@ -369,8 +383,18 @@ function maybeAsk(state: GameState, story: Story, date: GameDate) {
 /** Daily: an unanswered question runs as "no comment". */
 export function pressTick(state: GameState, date: GameDate) {
   const p = state.scout?.press;
-  if (p?.question && date > p.question.expiresOn) p.question = undefined;
-  if (p && !p.open) p.question = undefined;
+  if (!p) return;
+  if (p.question && date > p.question.expiresOn) p.question = undefined;
+  if (!p.open) {
+    p.question = undefined;
+    p.feud = undefined;
+    return;
+  }
+  // The season is over: so is the feud (the head-to-head on 1 July has already counted it).
+  if (p.feud && date > p.feud.until) endFeud(state, date, false);
+  if (toParts(date).weekday !== 1 || state.careerOver) return;
+  if (p.feud) feudJab(state, date);
+  leakTick(state, date);
 }
 
 const YOUR_LINES: Record<Exclude<AnswerKey, 'none'>, (q: PressQuestion, pn: string) => string> = {
@@ -381,6 +405,7 @@ const YOUR_LINES: Record<Exclude<AnswerKey, 'none'>, (q: PressQuestion, pn: stri
   blame: (_q, pn) => `${pn} was the right player. He hasn't been used properly.`,
   rise: () => `I'd rather talk about my players than about other scouts.`,
   'hit-back': (q) => `${q.rivalName ?? 'He'} should spend less time on me and more time watching football.`,
+  deny: (q) => `It's not true, and ${q.clubId ? 'the people at the club know it' : 'anyone who checks will see it'}. Look at the record.`,
   own: () => `That one's on me. I'll do better.`,
   point: (q) => `Ask ${q.rivalName ?? 'my rivals'} how he wins his clients. Then ask me again.`,
 };
@@ -403,7 +428,7 @@ export function answerPress(state: GameState, answer: AnswerKey) {
     const rel = scout.relationships;
     rel[club.headCoachId] = clamp((rel[club.headCoachId] ?? 0) + d, 0, 100);
   };
-  const value = { 'talk-up': 3, credit: 1, back: -1, admit: 2, blame: 1, rise: 2, 'hit-back': 1, own: 2, point: 1 }[answer];
+  const value = { 'talk-up': 3, credit: 1, back: -1, admit: 2, blame: 1, rise: 2, 'hit-back': 1, own: 2, point: 1, deny: 2 }[answer];
   switch (answer) {
     case 'talk-up':
       if (placement) placement.pressStake = 'talked-up';
@@ -423,9 +448,19 @@ export function answerPress(state: GameState, answer: AnswerKey) {
     case 'point':
       p.provoked = q.rivalId;
       break;
+    case 'deny': {
+      // The coach reads it too: as good as setting the record straight over coffee.
+      const sm = q.clubId ? scout.smears?.[q.clubId] : undefined;
+      if (sm && !sm.cleared) {
+        sm.cleared = true;
+        sm.amount = SMEAR_CLEARED;
+      }
+      break;
+    }
   }
   record(state, { kind: KIND_OF[q.kind], speaker: scout.name, role: 'you', quote: YOUR_LINES[answer](q, pn), value, playerId: q.playerId, clubId: q.clubId, rivalId: q.rivalId });
   if (answer === 'hit-back') {
+    if (q.rivalId !== undefined && q.rivalName) startFeud(state, q.rivalId, q.rivalName, state.date);
     p.hitBacks = [...(p.hitBacks ?? []), { rivalId: q.rivalId, name: q.rivalName ?? 'a rival', date: state.date }].slice(-10);
     const rng = rngFor(state, `reply:${q.id}`, state.date);
     record(state, {
@@ -439,7 +474,7 @@ export function answerPress(state: GameState, answer: AnswerKey) {
   }
 }
 
-const KIND_OF: Record<QuestionKind, PressKind> = { signing: 'big-signing', flop: 'flop', rival: 'rules', setback: 'client-lost' };
+const KIND_OF: Record<QuestionKind, PressKind> = { signing: 'big-signing', flop: 'flop', rival: 'rules', setback: 'client-lost', smear: 'smear' };
 
 /** Settle what you told the press about a player, now that his verdict is in. */
 function settleStake(state: GameState, a: { playerId: PlayerId; playerName: string; clubId: ClubId; verdict: 'hit' | 'flop' }, date: GameDate) {
@@ -458,4 +493,179 @@ function settleStake(state: GameState, a: { playerId: PlayerId; playerName: stri
     );
   else if (stake === 'backed' && a.verdict === 'hit')
     record(state, { kind: 'hit', speaker, role: 'pundit', quote: `${a.playerName} has turned it round, and his scout never stopped backing him.`, value: 5, playerId: a.playerId, clubId: a.clubId }, date);
+}
+
+// ── Feuds ───────────────────────────────────────────────────────────────
+
+/** The rival you're feuding with, if any. */
+export const feudWith = (state: GameState): number | undefined => (pressOpen(state) ? state.scout!.press!.feud?.rivalId : undefined);
+
+function startFeud(state: GameState, rivalId: number, name: string, date: GameDate) {
+  const p = state.scout!.press!;
+  if (p.feud) return;
+  // Until the season ends, but never just a few days: a feud started in late spring runs through the next season.
+  const { year, month } = toParts(date);
+  let until = makeDate(month >= 7 ? year + 1 : year, 7, 1);
+  if (until - date < 60) until = makeDate(toParts(until).year + 1, 7, 1);
+  p.feud = { rivalId, name, since: date, until };
+  const nem = state.scout!.nemesis?.rivalId === rivalId;
+  addNews(state, {
+    date,
+    kind: 'career',
+    forYou: true,
+    link: 'career',
+    title: `A war of words with ${name}`,
+    body: `It's personal now, and the paper loves it. ${name} will have something to say about you every week until the season ends${nem ? ', his rumours will come more often, and this season\'s head-to-head counts double' : ''}. You can make peace from the Career screen (−2 press).`,
+  });
+}
+
+function endFeud(state: GameState, date: GameDate, peace: boolean) {
+  const p = state.scout!.press!;
+  const f = p.feud;
+  if (!f) return;
+  p.feud = undefined;
+  if (peace)
+    record(state, { kind: 'peace', speaker: state.scout!.name, role: 'you', quote: `${f.name} and I have more in common than we let on. Enough.`, value: -2, rivalId: f.rivalId }, date);
+  addNews(state, {
+    date,
+    kind: 'career',
+    link: 'career',
+    title: peace ? `You make peace with ${f.name}` : `The feud with ${f.name} runs its course`,
+    body: peace ? 'A handshake, a line in the paper, and the jabs stop. Some readers think you blinked (−2 press).' : 'A new season, and the paper has moved on.',
+  });
+}
+
+/** Call it off: the jabs stop, and some readers think you blinked. */
+export function makePeace(state: GameState) {
+  if (!state.scout?.press?.feud) throw new ScoutingError("You're not feuding with anyone.");
+  endFeud(state, state.date, true);
+}
+
+function feudJab(state: GameState, date: GameDate) {
+  const f = state.scout!.press!.feud!;
+  const rng = rngFor(state, `feud:${f.rivalId}`, date);
+  if (!rng.chance(0.6)) return; // not every week
+  record(
+    state,
+    {
+      kind: 'feud',
+      speaker: f.name,
+      role: 'rival',
+      rivalId: f.rivalId,
+      quote: rng.pick([
+        `${state.scout!.name}? I've seen better judges of a player at a pub quiz.`,
+        `Ask ${state.scout!.name}'s clients how happy they are. Go on, ask them.`,
+        `Some scouts find players. Some find microphones.`,
+        `I'll take my record over ${state.scout!.name}'s any day.`,
+      ]),
+      value: -1,
+    },
+    date,
+  );
+}
+
+// ── Leaks ───────────────────────────────────────────────────────────────
+
+/** A deal in talks leaking, per week, before its size adds to it. */
+const LEAK_BASE = 0.08;
+/** A leak puts this on the asking price. */
+const LEAK_PREMIUM = 1.05;
+
+/** Mondays: word of one of your deals in talks may reach the paper, and a rival may come for the player. */
+function leakTick(state: GameState, date: GameDate) {
+  const rng = rngFor(state, 'leak', date);
+  const open = state.deals.filter((d) => d.stage === 'negotiating' && !d.leaked);
+  for (const d of rng.shuffle(open)) {
+    if (!rng.chance(LEAK_BASE + Math.min(0.08, (d.fee / 10_000_000) * 0.08))) continue;
+    const p = state.players[d.playerId];
+    const buyer = state.clubs[d.clubId];
+    if (!p || !buyer) continue;
+    d.leaked = true;
+    const pn = `${p.firstName} ${p.lastName}`;
+    if (d.sellingClubId) d.fee = Math.round(d.fee * LEAK_PREMIUM) as typeof d.fee;
+    record(
+      state,
+      {
+        kind: 'leak',
+        speaker: reporter(state, date),
+        role: 'reporter',
+        quote: `Exclusive: ${pn} is in talks with ${buyer.name}, and it's ${state.scout!.name} doing the deal.`,
+        value: 0,
+        playerId: p.id,
+        clubId: buyer.id,
+      },
+      date,
+    );
+    // A rival with a client who needs the position reads it too.
+    const needs = (id: ClubId) => {
+      const c = state.clubs[id];
+      return !!c && id !== buyer.id && squadNeeds(c.formation, c.squad.map((x) => state.players[x]!)).some((n) => n.position === d.position && n.severity >= 0.3);
+    };
+    let rival: RivalScout | undefined;
+    let client: ClubId | undefined;
+    for (const r of state.rivals) {
+      if (r.pursuit || r.employment.mode !== 'freelance') continue;
+      client = r.employment.clients.find(needs);
+      if (client) {
+        rival = r;
+        break;
+      }
+    }
+    if (rival && client) rival.pursuit = { playerId: p.id, clubId: client, startedOn: date, progress: 0.6, rumoured: true };
+    addNews(state, {
+      date,
+      kind: 'career',
+      forYou: true,
+      link: 'rivals',
+      title: `Your talks for ${pn} are in the paper`,
+      body: `Someone talked. ${d.sellingClubId ? `${state.clubs[d.sellingClubId]?.name ?? 'His club'} read it too and now ask ${Math.round((LEAK_PREMIUM - 1) * 100)}% more. ` : ''}${rival && client ? `${fullName(rival)} has read it as well, and is pitching ${pn} to ${state.clubs[client]!.name}.` : 'No rival has moved on him, yet.'}`,
+      playerIds: [p.id],
+      clubIds: [buyer.id],
+    });
+    return; // one leak a week is plenty
+  }
+}
+
+// ── Printed rumours ─────────────────────────────────────────────────────
+
+/** A rival's rumour about you reaches the paper: now you can deny it in print. */
+export function pressOnSmear(state: GameState, r: RivalScout, clubId: ClubId, date: GameDate) {
+  if (!pressOpen(state)) return;
+  const club = state.clubs[clubId]!;
+  record(
+    state,
+    {
+      kind: 'smear',
+      speaker: reporter(state, date),
+      role: 'reporter',
+      quote: `Sources close to ${fullName(r)} say the players ${state.scout!.name} brought to ${club.name} don't last. The club is said to be listening.`,
+      value: -2,
+      clubId,
+      rivalId: r.id,
+    },
+    date,
+  );
+}
+
+// ── Gossip ──────────────────────────────────────────────────────────────
+
+/** A line or two about your week, from what you did. Flavour only. */
+export function gossip(state: GameState): string[] {
+  if (!pressOpen(state)) return [];
+  const sc = state.scout!;
+  const out: string[] = [];
+  const week = (d: GameDate | undefined) => d !== undefined && state.date - d < 7;
+  for (const club of Object.values(state.clubs)) {
+    const pres = club.presidentId ? state.presidents?.[club.presidentId] : undefined;
+    if (pres && week(sc.lastMet[pres.id])) {
+      out.push(`Spotted: ${sc.name} at dinner with ${pres.firstName} ${pres.lastName}, president of ${club.name}. Business, or pleasure?`);
+      break;
+    }
+  }
+  const city = state.cities[sc.location];
+  if (city && city.countryId !== sc.homeCountry) out.push(`Our correspondent in ${city.name} reports ${sc.name} in the stands again. Something brewing in ${state.countries[city.countryId]!.name}?`);
+  const last = Math.max(-Infinity, ...state.deals.filter((d) => d.stage === 'completed').map((d) => d.completedOn ?? -Infinity));
+  const started = sc.startedOn ?? CAREER_START;
+  if (state.date - started > 45 && state.date - last > 45) out.push(`Quiet times for ${sc.name}: no signings in six weeks. A holiday, or a plan?`);
+  return out.slice(0, 2);
 }

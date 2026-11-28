@@ -435,6 +435,23 @@ function PressPanel({ p }: { p: PressView }) {
               />
             </div>
             {p.effect && <div className="mt-2 text-[12px] text-mist-300">{p.effect}</div>}
+            {p.feud && (
+              <div className="mt-3 flex items-center gap-3 rounded-lg border border-alert-500/30 bg-alert-500/[0.06] px-3 py-2">
+                <span className="min-w-0 flex-1 text-[12px] text-mist-200">
+                  <b className="text-alert-300">Feud with {p.feud.name}</b> until {formatDate(p.feud.until)}: he has a go at you most weeks
+                  {p.feud.nemesis ? ', his rumours come more often, and this season’s head-to-head counts double' : ''}.
+                </span>
+                <button
+                  className="shrink-0 rounded px-2 py-1 text-[11px] font-semibold text-mist-200 hover:bg-white/[0.06]"
+                  onClick={() => {
+                    setError(undefined);
+                    void careerAction(() => engine.makePeace()).catch((e) => setError(e instanceof Error ? e.message : 'That did not work.'));
+                  }}
+                >
+                  Make peace · −2 press
+                </button>
+              </div>
+            )}
             {p.question && (
               <div className="mt-3 rounded-lg border border-flood-400/30 bg-flood-500/[0.06] p-3">
                 <div className="text-[11px] uppercase tracking-wide text-flood-300">
