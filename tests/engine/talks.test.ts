@@ -74,9 +74,11 @@ export function sampleDeals(w: GameState, n = 500): Deal[] {
 }
 
 describe('talks', () => {
-  it('split into reasons, give exactly the odds they always did', () => {
+  it('split into reasons, with game time and the seller added, leave the average odds where they were', () => {
     const w = setup();
-    for (const d of sampleDeals(w)) expect(playerChance(w, d)).toBeCloseTo(oldChance(w, d), 10);
+    const deals = sampleDeals(w, 1500);
+    const mean = (f: (d: Deal) => number) => deals.reduce((s, d) => s + f(d), 0) / deals.length;
+    expect(Math.abs(mean((d) => playerChance(w, d)) - mean((d) => oldChance(w, d)))).toBeLessThan(0.02);
   });
 
   it('read as started, then name the biggest objection', () => {
@@ -148,5 +150,38 @@ describe('stepping in', () => {
     stepIn(w, deal, 'walk');
     expect(deal.stage).toBe('collapsed');
     expect(deal.reason).toBe('You walked away.');
+  });
+});
+
+describe('game time and the seller', () => {
+  it('a player behind the buyer\'s best worries about game time, and a promise eases it at a cost', async () => {
+    const { stepIn, moveOptions, talkFactors: tf } = await import('../../src/engine/systems/talks');
+    const { ovrAt } = await import('../../src/engine/systems/ratings');
+    const w = setup();
+    const buyer = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === 1)!;
+    const club = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === 4)!;
+    const p = w.players[club.squad.find((id) => w.players[id]!.naturalPosition !== 'GK')!]!;
+    w.scout!.relationships[buyer.headCoachId] = 20;
+    const deal = { id: 1, playerId: p.id, clubId: buyer.id, sellingClubId: club.id, position: p.naturalPosition, stage: 'negotiating', fee: usd(0), wage: usd(p.wage), wageDemand: usd(p.wage), openedOn: w.date, log: [] } as unknown as Deal;
+    const best = Math.max(...buyer.squad.map((id) => w.players[id]!).filter((x) => (x.positions[p.naturalPosition] ?? 0) >= 0.75).map((x) => ovrAt(x, p.naturalPosition)));
+    expect(ovrAt(p, p.naturalPosition)).toBeLessThan(best - 3);
+    const minutes = () => tf(w, deal).find((f) => f.key === 'minutes')!;
+    expect(minutes().value).toBe(-0.5);
+    expect(minutes().known).toBe(true);
+    expect(moveOptions(w, deal).some((m) => m.key === 'promise')).toBe(true);
+    stepIn(w, deal, 'promise');
+    expect(minutes().value).toBeCloseTo(0.1);
+    expect(w.scout!.relationships[buyer.headCoachId]).toBe(17);
+  });
+
+  it('a sale for a client has no reluctant seller; a starter elsewhere does', async () => {
+    const { talkFactors: tf } = await import('../../src/engine/systems/talks');
+    const w = setup();
+    const club = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === 3)!;
+    const buyer = Object.values(w.clubs).find((c) => c.countryId === eng && c.tier === 3 && c.id !== club.id)!;
+    const p = w.players[club.squad[0]!]!;
+    const base = { id: 1, playerId: p.id, clubId: buyer.id, sellingClubId: club.id, position: p.naturalPosition, stage: 'negotiating', fee: usd(0), wage: usd(p.wage), openedOn: w.date, log: [] };
+    expect(tf(w, { ...base, mandateId: 3 } as unknown as Deal).some((f) => f.key === 'seller')).toBe(false);
+    expect(tf(w, base as unknown as Deal).find((f) => f.key === 'seller')!.value).toBeLessThan(0);
   });
 });

@@ -95,4 +95,14 @@ describe('stories for the players you place', () => {
     placementTick(s, addDays(s.date, 30));
     expect(pl.verdicts!.length).toBe(1);
   });
+
+  it('a coach who promised minutes and then benched him: the coach cools on you and the player feels let down', () => {
+    const { s, pl, club } = setup({ games: 20, minutes: 150, rating: 6.4, daysAgo: 200 });
+    s.scout!.relationships[club.headCoachId] = 50;
+    pl.minutesPromised = true;
+    pl.morale = 60;
+    placementTick(s, s.date);
+    expect(s.scout!.relationships[club.headCoachId]).toBeLessThanOrEqual(44);
+    expect(pl.minutesPromised).toBeUndefined();
+  });
 });

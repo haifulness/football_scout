@@ -31,3 +31,18 @@
 - A broken promise costs the coach's rapport at the verdict; a kept one costs nothing.
 - The failure reason names the seller only when `seller` was the biggest objection.
 - The mean chance moves by under 2 points.
+
+## Done 2026-11-28
+- **Game time:** compares him with the best player the buyer already has at that position (clearly behind −0.5,
+  about level −0.2, clearly ahead +0.3). You can see it if the buyer is your client or employer, or you know its
+  coach (rapport 15 or more). "Ask the coach to promise minutes" adds +0.6 for −3 with the coach. At his first
+  verdict, a promised player who played under 30% of the minutes costs you −6 with that coach and 15 morale.
+- **Reluctant seller:** −0.4 for a starter, −0.1 for a squad player, +0.2 when the buyer is a bigger club; none for a
+  sale you're handling or a free agent. "Give him time" adds +0.3. A failed deal now names the biggest objection,
+  and blames the selling club only when the seller was the biggest objection.
+- The base went from 1.4 to 1.6, so the mean odds over 1,500 sample deals move by under 2 points (80.1% before,
+  80.1% after; a test pins it).
+- Balance: freelance $268k, $343k, $187k, $212k and $83k (3% below before overall); job $105k, $90k (seed 77's sale
+  drifted again) and $131k.
+- Browser check: a staged deal showed "Worried about game time" with the promise move; using it moved the odds from
+  94% to 96%, and the chip became "Expects to start". No console errors. Suite: 380 passing.

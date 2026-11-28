@@ -25,6 +25,8 @@ export type Verdict = 'hit' | 'solid' | 'flop';
 export const START_MORALE = 70;
 const RESTLESS_BELOW = 50;
 const WANTS_OUT_BELOW = 25;
+/** A promise of minutes is kept at this share of them. */
+const PROMISE_SHARE = 0.3;
 /** A visit lifts his morale this much, at most once in this many days. */
 export const VISIT_LIFT = 15;
 export const VISIT_EVERY = 28;
@@ -184,6 +186,7 @@ function verdictCheck(state: GameState, pl: Placement, p: Player, date: GameDate
   const verdict: Verdict =
     form.share >= (young ? 0.4 : 0.6) && rating >= 6.85 ? 'hit' : form.share < (young ? 0.1 : 0.25) || (form.rating !== undefined && rating < 6.2) ? 'flop' : 'solid';
   (pl.verdicts ??= []).push({ date, verdict });
+  keptPromise(state, pl, p, form.share, date);
   if (verdict === 'solid') return;
 
   const scout = state.scout!;
@@ -236,3 +239,22 @@ export function visitPlacement(state: GameState, p: Player): Mood | undefined {
 
 /** His verdict so far: the latest one. */
 export const latestVerdict = (pl: Placement): Verdict | undefined => pl.verdicts?.[pl.verdicts.length - 1]?.verdict;
+
+/** A coach who promised minutes to get the deal done and then benched him: he holds it against you, and so does the player. */
+function keptPromise(state: GameState, pl: Placement, p: Player, share: number, date: GameDate) {
+  if (!pl.minutesPromised) return;
+  pl.minutesPromised = undefined;
+  if (share >= PROMISE_SHARE) return;
+  const club = state.clubs[pl.clubId]!;
+  const rel = state.scout!.relationships;
+  rel[club.headCoachId] = clamp((rel[club.headCoachId] ?? 0) - 6, 0, 100);
+  pl.morale = clamp((pl.morale ?? 60) - 15, 0, 100);
+  addNews(state, {
+    date,
+    kind: 'career',
+    title: `A broken promise at ${club.shortName}`,
+    body: `${name(p)} was promised his minutes and has played ${Math.round(share * 100)}% of them. Things are cooler between you and the coach who gave his word (−6), and ${p.firstName} feels let down.`,
+    playerIds: [p.id],
+    clubIds: [club.id],
+  });
+}

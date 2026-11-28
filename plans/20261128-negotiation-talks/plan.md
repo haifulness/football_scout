@@ -1,6 +1,6 @@
 # Talks you can read and steer
 
-**Status:** proposed 2026-11-28.
+**Status:** done 2026-11-28 (all three phases).
 
 ## Today
 After the club signs off, a deal sits in `negotiating` for 7–14 days (`deals.ts`, `resolvesOn`). Then one roll

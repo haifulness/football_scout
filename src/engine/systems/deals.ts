@@ -538,10 +538,14 @@ export function resolveDeals(state: GameState, date: GameDate) {
         }
       } else {
         deal.stage = 'failed';
+        // The reason follows his biggest objection: the club only gets the blame when it was the problem.
+        const worst = [...talkFactors(state, deal)].sort((a, b) => a.value - b.value)[0];
         deal.reason =
-          deal.sellingClubId && deal.mandateId === undefined && !deal.forEmployer && rng.chance(0.4)
+          worst?.key === 'seller' && deal.sellingClubId
             ? `${state.clubs[deal.sellingClubId]!.name} wouldn't sell.`
-            : `He decided to stay where he is.`;
+            : worst && worst.value < 0
+              ? `He decided to stay where he is (${worst.label.toLowerCase()}).`
+              : `He decided to stay where he is.`;
         log(deal, date, `Collapsed: ${deal.reason}`, 'bad');
         event(state, deal, 'failed', `${p.firstName} ${p.lastName}: ${deal.reason}`);
       }
@@ -638,6 +642,7 @@ function completeDeal(state: GameState, deal: Deal, date: GameDate) {
     free: !deal.sellingClubId,
     mode: state.scout!.employment.mode === 'fulltime' ? 'fulltime' : 'freelance',
     open: deal.open || undefined,
+    minutesPromised: deal.moves?.promise !== undefined || undefined,
     bonus: usd(0),
     bonusPaid: false,
     earnings: emptyEarnings(),

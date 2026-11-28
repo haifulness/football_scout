@@ -109,6 +109,8 @@ export interface Placement {
   open?: boolean;
   /** What you told the press about him: you talked him up, or backed him after a flop. Settled at his next verdict. */
   pressStake?: 'talked-up' | 'backed';
+  /** The coach promised him minutes to get the deal done; checked at his first verdict. */
+  minutesPromised?: true;
   /** One-off signing bonus (0 for prospects). */
   bonus: USD;
   bonusPaid: boolean;
