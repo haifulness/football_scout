@@ -151,8 +151,8 @@ import { VERDICT_LABEL, type ScoutReport, type Verdict } from './model/report';
 import { huntAction, huntOptions, huntPlace, type HuntMethod } from './systems/hunts';
 import { isUnlocked, nextUnlock } from './systems/unlocks';
 import { buildTouchline, ensurePredictions } from './systems/newspaper';
-import { WARM, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
-import type { PressItem } from './model/press';
+import { ANSWERS, WARM, answerPress, pressLabel, pressOpen, pressReasons, pressStanding, pressSwitchCheck, setPressOpen } from './systems/press';
+import type { AnswerKey, PressItem } from './model/press';
 import { patienceNoes, coachNoes, coldUntil, hitRate, pitchPressure } from './systems/pitch-pressure';
 import { DELEGATE_SKILL, MAX_DELEGATE_PITCHES, MAX_LEADS, STAFF_CUT, delegateCheck, delegateMandate, delegateMission, delegateSaleCheck, recallJob } from './systems/delegation';
 import { answerBoardAsk, boardOdds, ensurePresidents, needsBoard, presidentOf, presidentView } from './systems/board';
@@ -2672,11 +2672,19 @@ export class Engine {
       reasons: pressReasons(s)
         .slice(0, 6)
         .map((x) => this.pressItemView(x.item, x.value)),
+      question: (() => {
+        const q = open ? s.scout!.press?.question : undefined;
+        return q && { reporter: q.reporter, text: q.text, expiresOn: q.expiresOn, answers: ANSWERS[q.kind] };
+      })(),
     };
   }
 
   setPressOpen(open: boolean) {
     setPressOpen(this.s, open);
+  }
+
+  answerPress(answer: AnswerKey) {
+    answerPress(this.s, answer);
   }
 
   private rivalInterest(playerId: PlayerId): RivalInterestView[] {

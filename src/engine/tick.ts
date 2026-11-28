@@ -4,6 +4,7 @@ import { staleClub } from './systems/club-read';
 import { academyTick } from './systems/academy';
 import { tournamentTick } from './systems/tournaments';
 import { payRetainers, reviewClients } from './systems/client-review';
+import { pressTick } from './systems/press';
 import { nemesisSeason, nemesisTick } from './systems/nemesis';
 import { overheadsTick, payTax } from './systems/overheads';
 import { placementTick, trackPlacements } from './systems/placement-stories';
@@ -161,6 +162,7 @@ function playDay(state: GameState, date: GameDate, onMatch?: MatchListener): { m
     }
     clientMeetings(state, date);
     payRetainers(state, date);
+    pressTick(state, date);
     reviewClients(state, date);
     nemesisTick(state, date);
     dataTick(state, date);

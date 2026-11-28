@@ -101,6 +101,8 @@ export interface Placement {
   mode: 'freelance' | 'fulltime';
   /** Signed from an open pitch (no scouting agreement): half the signing bonus, no match bonuses. */
   open?: boolean;
+  /** What you told the press about him: you talked him up, or backed him after a flop. Settled at his next verdict. */
+  pressStake?: 'talked-up' | 'backed';
   /** One-off signing bonus (0 for prospects). */
   bonus: USD;
   bonusPaid: boolean;

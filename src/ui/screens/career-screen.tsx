@@ -388,7 +388,7 @@ const PRESS_TONE: Record<PressView['label'], string> = {
   warm: 'text-good-300',
   darling: 'text-flood-300',
 };
-const ROLE_LABEL: Record<PressView['reasons'][number]['role'], string> = { rival: 'Rival scout', pundit: 'Pundit', reporter: 'Reporter', agency: 'Rival agency' };
+const ROLE_LABEL: Record<PressView['reasons'][number]['role'], string> = { rival: 'Rival scout', pundit: 'Pundit', reporter: 'Reporter', agency: 'Rival agency', you: 'You' };
 
 function PressPanel({ p }: { p: PressView }) {
   const { careerAction, navigate } = useGame();
@@ -435,6 +435,29 @@ function PressPanel({ p }: { p: PressView }) {
               />
             </div>
             {p.effect && <div className="mt-2 text-[12px] text-mist-300">{p.effect}</div>}
+            {p.question && (
+              <div className="mt-3 rounded-lg border border-flood-400/30 bg-flood-500/[0.06] p-3">
+                <div className="text-[11px] uppercase tracking-wide text-flood-300">
+                  {p.question.reporter} wants a word · answer by {formatDate(p.question.expiresOn)}
+                </div>
+                <div className="mt-1 font-serif text-[15px] italic text-mist-50">“{p.question.text}”</div>
+                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  {p.question.answers.map((a) => (
+                    <button
+                      key={a.key}
+                      className="rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left hover:border-flood-400/50 hover:bg-white/[0.06]"
+                      onClick={() => {
+                        setError(undefined);
+                        void careerAction(() => engine.answerPress(a.key)).catch((e) => setError(e instanceof Error ? e.message : 'That did not work.'));
+                      }}
+                    >
+                      <span className="block text-[13px] font-semibold text-mist-50">{a.label}</span>
+                      <span className="block text-[11px] text-mist-400">{a.effect}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {p.reasons.length === 0 ? (
               <div className="mt-3 text-[12px] text-mist-400">Nothing in the paper about you yet. Big signings, hits and flops get written about.</div>
             ) : (

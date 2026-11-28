@@ -100,3 +100,60 @@ describe('the press', () => {
     expect(pressSwitchCheck(w, false).ok).toBe(false);
   });
 });
+
+describe('press questions', () => {
+  it('asks once a week after a big moment, and an unanswered question lapses', async () => {
+    const { pressTick } = await import('../../src/engine/systems/press');
+    const w = setup();
+    setPressOpen(w, true);
+    const { club, p, name } = someone(w);
+    pressOnVerdict(w, { playerId: p.id, playerName: name, clubId: club.id, verdict: 'flop' }, w.date);
+    const q = w.scout!.press!.question!;
+    expect(q.kind).toBe('flop');
+    expect(w.news[0]!.forYou).toBe(true);
+    // Another moment the same week: no second question.
+    pressOnVerdict(w, { playerId: p.id, playerName: name, clubId: club.id, verdict: 'flop' }, addDays(w.date, 2));
+    expect(w.scout!.press!.question!.id).toBe(q.id);
+    pressTick(w, addDays(q.expiresOn, 1));
+    expect(w.scout!.press!.question).toBeUndefined();
+  });
+
+  it('settles talking a player up on his verdict, both ways', async () => {
+    const { answerPress } = await import('../../src/engine/systems/press');
+    for (const verdict of ['hit', 'flop'] as const) {
+      const w = setup();
+      setPressOpen(w, true);
+      const { club, p, name } = someone(w);
+      w.placements.push({ id: 0, playerId: p.id, clubId: club.id } as never);
+      pressOnSigning(w, { playerId: p.id, playerName: name, clubId: club.id, fee: 2_000_000, value: 2_000_000 }, w.date);
+      expect(w.scout!.press!.question?.kind).toBe('signing');
+      answerPress(w, 'talk-up');
+      expect(w.placements[0]!.pressStake).toBe('talked-up');
+      const before = pressStanding(w);
+      pressOnVerdict(w, { playerId: p.id, playerName: name, clubId: club.id, verdict }, w.date);
+      expect(w.placements[0]!.pressStake).toBeUndefined();
+      expect(pressStanding(w) - before).toBeCloseTo(verdict === 'hit' ? 3 + 4 : -2 - 4);
+    }
+  });
+
+  it('blaming the coach costs you with him, and hitting back draws a reply', async () => {
+    const { answerPress } = await import('../../src/engine/systems/press');
+    const w = setup();
+    setPressOpen(w, true);
+    const { club, p, name } = someone(w);
+    w.scout!.relationships[club.headCoachId] = 30;
+    pressOnVerdict(w, { playerId: p.id, playerName: name, clubId: club.id, verdict: 'flop' }, w.date);
+    answerPress(w, 'blame');
+    expect(w.scout!.relationships[club.headCoachId]).toBe(22);
+    expect(w.scout!.press!.items[0]!.role).toBe('you');
+
+    const r = w.rivals[0]!;
+    w.scout!.press!.lastAskedOn = undefined;
+    const { pressOnTakenChase } = await import('../../src/engine/systems/press');
+    pressOnTakenChase(w, r, { playerId: p.id, playerName: name, clubId: club.id }, w.date);
+    expect(w.scout!.press!.question?.kind).toBe('rival');
+    answerPress(w, 'hit-back');
+    expect(w.scout!.press!.items[0]!.role).toBe('rival');
+    expect(w.scout!.press!.hitBacks?.[0]?.rivalId).toBe(r.id);
+  });
+});

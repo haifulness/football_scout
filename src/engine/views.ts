@@ -1027,7 +1027,7 @@ export interface PressItemView {
   id: number;
   date: GameDate;
   speaker: string;
-  role: 'rival' | 'pundit' | 'reporter' | 'agency';
+  role: 'rival' | 'pundit' | 'reporter' | 'agency' | 'you';
   quote: string;
   /** What it does to your press standing now (it fades). */
   value: number;
@@ -1049,6 +1049,13 @@ export interface PressView {
   effect?: string;
   /** The stories still moving your standing, biggest first. */
   reasons: PressItemView[];
+  /** A reporter waiting for your answer. */
+  question?: {
+    reporter: string;
+    text: string;
+    expiresOn: GameDate;
+    answers: { key: 'talk-up' | 'credit' | 'back' | 'admit' | 'blame' | 'rise' | 'hit-back' | 'own' | 'point' | 'none'; label: string; effect: string }[];
+  };
 }
 
 export interface CareerView {

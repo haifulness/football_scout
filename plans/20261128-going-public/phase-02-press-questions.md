@@ -32,3 +32,15 @@ Your answer is quoted under your name in the next issue's "You in the papers" se
 - At most one question a week; expiry counts as no comment.
 - Talking a player up settles on his verdict both ways; blaming the coach costs that coach's rapport.
 - Balance: the bot answers no comment; money within 5% of quiet.
+
+## Done 2026-11-28
+- Built as planned. A question follows a big signing, a flop, a rival's jab (undercutting, a taken chase) or a
+  setback (a client lost, a season lost to your nemesis): at most one a week, 5 days to answer, and it arrives as an
+  inbox item (so play-on stops). It's answered on the Career screen's press card, each button showing its effect.
+- Talking a player up and backing him after a flop are stored on the placement and settled at his next hit or flop
+  verdict (talked up: +3 on a hit, −2 on a flop; backed: +5 if he becomes a hit).
+- "Hit back" records the rival's reply at once and logs the exchange for the feuds in phase 3. "Point at the rival"
+  doubles his next jab.
+- A setback question is only asked when there's a rival to point at.
+- The bot keeps quiet, so balance is unchanged. Browser check: a staged signing question showed three answers with
+  their effects, and "Talk him up" quoted you in the paper (press +2 → +5). No console errors. Suite: 367 passing.

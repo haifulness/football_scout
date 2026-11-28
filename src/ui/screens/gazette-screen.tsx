@@ -46,7 +46,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'you', label: 'You in the papers' },
   { id: 'wanted', label: 'Wanted' },
 ];
-const ROLE: Record<GazetteView['aboutYou'][number]['role'], string> = { rival: 'rival scout', pundit: 'pundit', reporter: 'reporter', agency: 'rival agency' };
+const ROLE: Record<GazetteView['aboutYou'][number]['role'], string> = { rival: 'rival scout', pundit: 'pundit', reporter: 'reporter', agency: 'rival agency', you: 'speaking to the Touchline' };
 
 /** The Touchline: a weekly paper written from what happened, with the needs pages at the back. */
 export function GazetteScreen() {

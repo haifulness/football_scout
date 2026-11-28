@@ -1,7 +1,7 @@
-import { CAREER_START, type GameDate } from '../core/calendar';
+import { CAREER_START, addDays, type GameDate } from '../core/calendar';
 import type { ClubId, PlayerId } from '../core/ids';
 import { Rng, clamp } from '../core/rng';
-import type { PressItem, PressKind, PressState } from '../model/press';
+import type { AnswerKey, PressItem, PressKind, PressQuestion, PressState, QuestionKind } from '../model/press';
 import type { RivalScout } from '../model/rival';
 import type { GameState } from '../model/world-state';
 import { bylines } from './newspaper';
@@ -134,7 +134,13 @@ interface Story {
 function record(state: GameState, story: Story, date: GameDate = state.date) {
   if (!pressOpen(state)) return;
   const p = state.scout!.press!;
+  // You pointed at him in print: his next jab lands twice as hard.
+  if (story.role === 'rival' && story.value < 0 && story.rivalId !== undefined && p.provoked === story.rivalId) {
+    story = { ...story, value: story.value * 2 };
+    p.provoked = undefined;
+  }
   p.items = [{ id: p.nextId++, date, ...story }, ...p.items.filter((i) => date - i.date < KEEP_DAYS)].slice(0, KEEP_MAX);
+  if (story.role !== 'you') maybeAsk(state, story, date);
 }
 
 const rngFor = (state: GameState, key: string, date: GameDate) => Rng.derive(state.seed, `press:${key}:${date}`);
@@ -202,6 +208,7 @@ export function pressOnVerdict(state: GameState, a: { playerId: PlayerId; player
   if (!pressOpen(state)) return;
   const club = state.clubs[a.clubId]!;
   const rng = rngFor(state, `verdict:${a.playerId}`, date);
+  settleStake(state, a, date);
   if (a.verdict === 'hit') {
     record(state, {
       kind: 'hit',
@@ -275,4 +282,180 @@ export function pressOnSeason(state: GameState, r: RivalScout, won: boolean, dat
       : rng.pick([`${fullName(r)} had the better of it this season, and everyone noticed.`, `Second best to ${fullName(r)} this year. The gap is real.`]),
     value: won ? 3 : -2,
   }, date);
+}
+
+// ── Questions ───────────────────────────────────────────────────────────
+
+/** At most one question a week, and this long to answer it. */
+const QUESTION_GAP = 7;
+const ANSWER_DAYS = 5;
+
+const QUESTION_OF: Partial<Record<PressKind, QuestionKind>> = {
+  'big-signing': 'signing',
+  flop: 'flop',
+  undercut: 'rival',
+  rules: 'rival',
+  'client-lost': 'setback',
+  'season-lost': 'setback',
+};
+
+/** The answers to each kind of question, with what each does (shown on the button). */
+export const ANSWERS: Record<QuestionKind, { key: AnswerKey; label: string; effect: string }[]> = {
+  signing: [
+    { key: 'talk-up', label: 'Talk him up', effect: '+3 press now; +3 more if he becomes a hit, −2 extra if he flops' },
+    { key: 'credit', label: 'Credit the club', effect: '+1 press, +2 with the coach' },
+    { key: 'none', label: 'No comment', effect: 'Nothing changes' },
+  ],
+  flop: [
+    { key: 'back', label: 'Back him', effect: '−1 press now; +5 if he turns it round' },
+    { key: 'admit', label: 'Admit it', effect: '+2 press, −1 reputation' },
+    { key: 'blame', label: 'Blame the coach', effect: '+1 press, −8 with that coach' },
+  ],
+  rival: [
+    { key: 'rise', label: 'Rise above it', effect: '+2 press' },
+    { key: 'hit-back', label: 'Hit back', effect: '+1 press; he answers in the next issue' },
+    { key: 'none', label: 'No comment', effect: 'Nothing changes' },
+  ],
+  setback: [
+    { key: 'own', label: 'Own it', effect: '+2 press' },
+    { key: 'point', label: 'Point at the rival', effect: '+1 press; his next jab at you counts double' },
+    { key: 'none', label: 'No comment', effect: 'Nothing changes' },
+  ],
+};
+
+function maybeAsk(state: GameState, story: Story, date: GameDate) {
+  const kind = QUESTION_OF[story.kind];
+  const p = state.scout!.press!;
+  if (!kind || p.question || (p.lastAskedOn !== undefined && date - p.lastAskedOn < QUESTION_GAP)) return;
+  const player = story.playerId ? state.players[story.playerId] : undefined;
+  const pn = player ? `${player.firstName} ${player.lastName}` : 'him';
+  const club = story.clubId ? state.clubs[story.clubId] : undefined;
+  // A setback's rival is your nemesis; a jab's rival is whoever made it.
+  const nem = nemesis(state);
+  const rivalId = kind === 'setback' ? nem?.id : story.rivalId;
+  const rivalName = kind === 'rival' ? story.speaker : kind === 'setback' ? (nem ? fullName(nem) : undefined) : undefined;
+  if (kind === 'setback' && !rivalName) return; // no rival to point at, nothing to ask beyond "own it"
+  const text = {
+    signing: `${pn} to ${club?.name ?? 'his new club'}: how good is he going to be?`,
+    flop: `${pn} hasn't worked out at ${club?.name ?? 'his club'}. What went wrong?`,
+    rival: `${story.speaker} has been talking about you. Anything to say back?`,
+    setback: `${club ? `${club.name} have let you go` : 'A hard season'}. What happened?`,
+  }[kind];
+  p.question = {
+    id: p.nextId++,
+    kind,
+    askedOn: date,
+    expiresOn: addDays(date, ANSWER_DAYS),
+    reporter: reporter(state, date),
+    text,
+    playerId: story.playerId,
+    clubId: story.clubId,
+    rivalId,
+    rivalName,
+  };
+  p.lastAskedOn = date;
+  addNews(state, {
+    date,
+    kind: 'career',
+    forYou: true,
+    link: 'career',
+    title: `${p.question.reporter} wants a word`,
+    body: `"${text}" Answer on the Career screen within ${ANSWER_DAYS} days, or it runs as "no comment".`,
+    playerIds: story.playerId ? [story.playerId] : undefined,
+    clubIds: story.clubId ? [story.clubId] : undefined,
+  });
+}
+
+/** Daily: an unanswered question runs as "no comment". */
+export function pressTick(state: GameState, date: GameDate) {
+  const p = state.scout?.press;
+  if (p?.question && date > p.question.expiresOn) p.question = undefined;
+  if (p && !p.open) p.question = undefined;
+}
+
+const YOUR_LINES: Record<Exclude<AnswerKey, 'none'>, (q: PressQuestion, pn: string) => string> = {
+  'talk-up': (_q, pn) => `Mark my words: ${pn} will be one of the best signings of the season.`,
+  credit: (q) => `The club did the hard work. ${q.clubId ? 'They knew exactly what they needed.' : ''}`.trim(),
+  back: (_q, pn) => `Give ${pn} time. I've seen what he can do, and so will everyone else.`,
+  admit: (_q, pn) => `I got ${pn} wrong. It happens. I'll learn from it.`,
+  blame: (_q, pn) => `${pn} was the right player. He hasn't been used properly.`,
+  rise: () => `I'd rather talk about my players than about other scouts.`,
+  'hit-back': (q) => `${q.rivalName ?? 'He'} should spend less time on me and more time watching football.`,
+  own: () => `That one's on me. I'll do better.`,
+  point: (q) => `Ask ${q.rivalName ?? 'my rivals'} how he wins his clients. Then ask me again.`,
+};
+
+/** Your answer to the reporter's question. */
+export function answerPress(state: GameState, answer: AnswerKey) {
+  const scout = state.scout;
+  const p = scout?.press;
+  const q = p?.question;
+  if (!scout || !p || !q) throw new ScoutingError('Nobody is waiting for a comment.');
+  if (!ANSWERS[q.kind].some((a) => a.key === answer)) throw new ScoutingError("That isn't an answer to this question.");
+  p.question = undefined;
+  if (answer === 'none') return;
+  const player = q.playerId ? state.players[q.playerId] : undefined;
+  const pn = player ? `${player.firstName} ${player.lastName}` : 'him';
+  const club = q.clubId ? state.clubs[q.clubId] : undefined;
+  const placement = q.playerId ? state.placements.find((pl) => pl.playerId === q.playerId && pl.clubId === q.clubId && !pl.endedOn) : undefined;
+  const coachRel = (d: number) => {
+    if (!club) return;
+    const rel = scout.relationships;
+    rel[club.headCoachId] = clamp((rel[club.headCoachId] ?? 0) + d, 0, 100);
+  };
+  const value = { 'talk-up': 3, credit: 1, back: -1, admit: 2, blame: 1, rise: 2, 'hit-back': 1, own: 2, point: 1 }[answer];
+  switch (answer) {
+    case 'talk-up':
+      if (placement) placement.pressStake = 'talked-up';
+      break;
+    case 'back':
+      if (placement) placement.pressStake = 'backed';
+      break;
+    case 'credit':
+      coachRel(2);
+      break;
+    case 'blame':
+      coachRel(-8);
+      break;
+    case 'admit':
+      scout.reputation = clamp(scout.reputation - 1, 0, 100);
+      break;
+    case 'point':
+      p.provoked = q.rivalId;
+      break;
+  }
+  record(state, { kind: KIND_OF[q.kind], speaker: scout.name, role: 'you', quote: YOUR_LINES[answer](q, pn), value, playerId: q.playerId, clubId: q.clubId, rivalId: q.rivalId });
+  if (answer === 'hit-back') {
+    p.hitBacks = [...(p.hitBacks ?? []), { rivalId: q.rivalId, name: q.rivalName ?? 'a rival', date: state.date }].slice(-10);
+    const rng = rngFor(state, `reply:${q.id}`, state.date);
+    record(state, {
+      kind: 'rules',
+      speaker: q.rivalName ?? 'A rival',
+      role: q.rivalId !== undefined ? 'rival' : 'agency',
+      rivalId: q.rivalId,
+      quote: rng.pick([`I hear ${scout.name} has opinions. Funny, the clubs don't ask for them.`, `Touched a nerve, did I? Good.`, `${scout.name} talks a good game. I'll let my signings talk.`]),
+      value: -1,
+    });
+  }
+}
+
+const KIND_OF: Record<QuestionKind, PressKind> = { signing: 'big-signing', flop: 'flop', rival: 'rules', setback: 'client-lost' };
+
+/** Settle what you told the press about a player, now that his verdict is in. */
+function settleStake(state: GameState, a: { playerId: PlayerId; playerName: string; clubId: ClubId; verdict: 'hit' | 'flop' }, date: GameDate) {
+  const pl = state.placements.find((x) => x.playerId === a.playerId && x.clubId === a.clubId && !x.endedOn && x.pressStake);
+  if (!pl) return;
+  const stake = pl.pressStake;
+  pl.pressStake = undefined;
+  const speaker = pundit(state, date);
+  if (stake === 'talked-up')
+    record(
+      state,
+      a.verdict === 'hit'
+        ? { kind: 'hit', speaker, role: 'pundit', quote: `Credit to the scout who said ${a.playerName} would be special. He was right.`, value: 3, playerId: a.playerId, clubId: a.clubId }
+        : { kind: 'flop', speaker, role: 'pundit', quote: `Remember who called ${a.playerName} one of the signings of the season? We do.`, value: -2, playerId: a.playerId, clubId: a.clubId },
+      date,
+    );
+  else if (stake === 'backed' && a.verdict === 'hit')
+    record(state, { kind: 'hit', speaker, role: 'pundit', quote: `${a.playerName} has turned it round, and his scout never stopped backing him.`, value: 5, playerId: a.playerId, clubId: a.clubId }, date);
 }
