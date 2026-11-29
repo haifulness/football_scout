@@ -29,7 +29,7 @@ import { pressOnSigning } from './press';
 import { oddsFrom, talkFactors, talkStatus } from './talks';
 import { addNews } from './season';
 import { positionalAverage, squadNeeds } from './squad-needs';
-import { STEP_UP_RAISE, bigStepUp, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
+import { STEP_UP_RAISE, bigStepUp, briefWage, brokeredWage, canAfford, executeTransfer, isNewArrival, settledOn, transferFee } from './transfers';
 
 /**
  * Recommending a player:
@@ -228,8 +228,7 @@ function log(deal: Deal, date: GameDate, text: string, tone: 'good' | 'bad' | 'n
  */
 export function wageCeiling(state: GameState, p: Player, club: Club, pos: Position): USD {
   const demand = brokeredWage(state, p, club);
-  const brief = state.missions.find((m) => m.status === 'active' && m.clubId === club.id && m.position === pos && m.preferences);
-  return usd(Math.max(demand, brief ? brief.preferences!.maxWage : Math.round(demand * 1.5)));
+  return usd(Math.max(demand, briefWage(state, club, pos) ?? Math.round(demand * 1.5)));
 }
 
 /** The fee for a player you bring to a club: a mandate's asking price, or the market fee (more on deadline day). */
@@ -279,7 +278,7 @@ export function repitchCheck(state: GameState, deal: Deal): RepitchCheck {
     else conditions.push('the money no longer needs the board');
   } else if (deal.clubLevelRejection) {
     const gate = gateCheck(state, p, club, deal.position);
-    const afford = canAfford(state, club, pitchFee(state, p), brokeredWage(state, p, club));
+    const afford = canAfford(state, club, pitchFee(state, p), brokeredWage(state, p, club), deal.position);
     if (gate.passes && afford.ok) met.push("the club's reasons no longer apply");
     else conditions.push(afford.ok ? 'he reaches their level' : 'they can afford him');
   } else {
@@ -392,7 +391,7 @@ export function pitch(state: GameState, args: PitchArgs): Deal {
   deal.fee = pitchFee(state, p, rights.mandate?.askingFee);
   deal.wageDemand = brokeredWage(state, p, club);
   deal.wage = usd(Math.round(clamp(args.wage ?? deal.wageDemand, deal.wageDemand, wageCeiling(state, p, club, args.position))));
-  const afford = canAfford(state, club, deal.fee, deal.wage);
+  const afford = canAfford(state, club, deal.fee, deal.wage, deal.position);
   if (!afford.ok) {
     deal.stage = 'rejected';
     deal.clubLevelRejection = true;
@@ -578,7 +577,7 @@ function noteTalks(state: GameState, deal: Deal, date: GameDate) {
 function completeDeal(state: GameState, deal: Deal, date: GameDate) {
   const p = state.players[deal.playerId]!;
   const buyer = state.clubs[deal.clubId]!;
-  const afford = canAfford(state, buyer, deal.fee, deal.wage);
+  const afford = canAfford(state, buyer, deal.fee, deal.wage, deal.position);
   if (!afford.ok) {
     deal.stage = 'collapsed';
     deal.reason = 'The club can no longer afford him.';
@@ -641,7 +640,7 @@ function completeDeal(state: GameState, deal: Deal, date: GameDate) {
     age: ageOn(p.birthDate, date),
     free: !deal.sellingClubId,
     mode: state.scout!.employment.mode === 'fulltime' ? 'fulltime' : 'freelance',
-    open: deal.open || undefined,
+    open: (deal.open && !canWorkWith(state, buyer.id).ok) || undefined,
     minutesPromised: deal.moves?.promise !== undefined || undefined,
     bonus: usd(0),
     bonusPaid: false,

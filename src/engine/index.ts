@@ -106,7 +106,7 @@ import {
   TERMS,
 } from './systems/employment';
 import { REMOTE_PITCH_TRUST, clubPositionalAverage, competition, defaultPitchPosition, formationPositions, pitch, pitchFee, remotePitchCheck, repitchCheck, repitchMessage, signOffProbability, type PitchArgs, playerChance, wageCeiling, newArrivalCheck } from './systems/deals';
-import { canAfford, wageRoom, freeAgentWage, offeredWage, transferFee, brokeredWage, isNewArrival, settledOn, STEP_UP_RAISE } from './systems/transfers';
+import { canAfford, wageRoomFor, briefWage, freeAgentWage, offeredWage, transferFee, brokeredWage, isNewArrival, settledOn, STEP_UP_RAISE } from './systems/transfers';
 import type { Deal, Official, Placement } from './model/deal';
 import { earningsByKind, earningsTotal } from './model/deal';
 import type { Mission } from './model/mission';
@@ -958,6 +958,7 @@ export class Engine {
       fee: pl.fee,
       bonus: pl.bonus,
       prospect: pl.prospect,
+      open: pl.open,
       earnings: e,
       matchTotal: usd(Object.values(e).reduce((a, b) => a + b, 0)),
       active: !pl.endedOn,
@@ -2969,7 +2970,7 @@ export class Engine {
     const fee = pitchFee(s, p, rights.mandate?.askingFee);
     const wage = brokeredWage(s, p, club);
     const fullWage = offeredWage(s, p, club);
-    const afford = canAfford(s, club, fee, wage);
+    const afford = canAfford(s, club, fee, wage, pos);
     const age = ageOn(p.birthDate, s.date);
     const policyOk = club.acceptsProspects === 'yes' || (club.acceptsProspects === 'prodigies' && f.prodigy);
     const officialView = (role: Official): OfficialPitchView => {
@@ -3009,7 +3010,8 @@ export class Engine {
         formation: club.formation,
         acceptsProspects: club.acceptsProspects,
         transferBudget: club.transferBudget,
-        wageRoom: wageRoom(s, club),
+        wageRoom: wageRoomFor(s, club, pos),
+        briefWage: briefWage(s, club, pos),
       },
       positions,
       position: pos,
@@ -3244,7 +3246,7 @@ export class Engine {
       const known = s.scout?.relationships[club.headCoachId] ?? 0;
       if (!isClient && !inCity && !known && club.countryId !== here) continue;
       // Budgets are public: don't suggest clubs that obviously can't pay.
-      if (!isClient && !canAfford(s, club, fee, brokeredWage(s, p, club)).ok) continue;
+      if (!isClient && !canAfford(s, club, fee, brokeredWage(s, p, club), pos).ok) continue;
       // What you can see: your read on their average and needs (nothing when you don't know the club).
       const seen = seenAverage(s, club, pos, clubPositionalAverage(s, club, pos));
       const avg = seen.range ? Math.round((seen.range[0] + seen.range[1]) / 2) : undefined;
@@ -3384,7 +3386,7 @@ export class Engine {
         const row = range && as ? { ...base, position: as, ovr: estimate(range), ovrRange: range } : base;
         if (!club || p.clubId === club.id) return row;
         const ask = brokeredWage(this.s, p, club);
-        return { ...row, ask, wageFits: canAfford(this.s, club, usd(0), ask).ok };
+        return { ...row, ask, wageFits: canAfford(this.s, club, usd(0), ask, as ?? p.naturalPosition).ok };
       }),
     };
   }

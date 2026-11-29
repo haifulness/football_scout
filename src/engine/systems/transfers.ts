@@ -125,11 +125,25 @@ export function hasWageRoomForSigning(state: GameState, club: Club): boolean {
   return wageRoom(state, club) >= median;
 }
 
-export function canAfford(state: GameState, buyer: Club, fee: USD, wage: USD): { ok: boolean; reason?: string } {
+/**
+ * The wage a club has signed off for a position in a discussed brief. The board has set that money aside, so a
+ * signing for the brief up to that wage doesn't have to fit the usual wage room.
+ */
+export function briefWage(state: GameState, club: Club, pos: Position | undefined): USD | undefined {
+  if (!pos) return undefined;
+  return state.missions.find((m) => m.status === 'active' && m.clubId === club.id && m.position === pos && m.preferences)?.preferences!.maxWage;
+}
+
+/** What a club can add to its wage bill for a signing at this position: its wage room, or what a brief allows. */
+export function wageRoomFor(state: GameState, club: Club, pos: Position | undefined): USD {
+  return usd(Math.max(wageRoom(state, club), briefWage(state, club, pos) ?? 0));
+}
+
+export function canAfford(state: GameState, buyer: Club, fee: USD, wage: USD, pos?: Position): { ok: boolean; reason?: string } {
   if (fee > buyer.transferBudget)
     return { ok: false, reason: `We can't afford the fee (about ${formatUSD(fee)}; our budget is ${formatUSD(buyer.transferBudget)}).` };
   const bill = buyer.squad.reduce((n, id) => n + state.players[id]!.wage, 0);
-  if (bill + wage > buyer.wageBudget * WAGE_STRETCH) return { ok: false, reason: `His wages (${formatUSD(wage)}/wk) would break our wage structure.` };
+  if (wage > (briefWage(state, buyer, pos) ?? 0) && bill + wage > buyer.wageBudget * WAGE_STRETCH) return { ok: false, reason: `His wages (${formatUSD(wage)}/wk) would break our wage structure.` };
   return { ok: true };
 }
 

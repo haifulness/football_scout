@@ -329,7 +329,9 @@ function PlacementsPanel({ placements }: { placements: FinancesView['placements'
                             </span>
                           ))
                         ) : (
-                          <span className="text-[11px] text-mist-400">None yet</span>
+                          <span className="text-[11px] text-mist-400">
+                            {p.open && p.active ? 'Open pitch: no match bonuses until they take you on' : 'None yet'}
+                          </span>
                         )}
                       </span>
                     </td>

@@ -161,7 +161,7 @@ export function moveOptions(state: GameState, deal: Deal): MoveOption[] {
   const out: MoveOption[] = [];
   if (hurts('pay') || hurts('mercenary')) {
     const ceiling = wageCeiling(state, p, buyer, deal.position);
-    const room = canAfford(state, buyer, deal.fee, ceiling);
+    const room = canAfford(state, buyer, deal.fee, ceiling, deal.position);
     out.push({
       key: 'raise',
       label: 'Ask the club to go higher',

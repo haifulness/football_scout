@@ -251,6 +251,8 @@ function addClient(state: GameState, clubId: ClubId) {
   if (e.mode === 'freelance' && !e.clients.includes(clubId)) {
     e.clients.push(clubId);
     state.scout!.clientSince = { ...state.scout!.clientSince, [clubId]: state.date };
+    // The agreement covers the players you already brought them: their match bonuses start now.
+    for (const pl of state.placements) if (pl.clubId === clubId && pl.open && !pl.endedOn) pl.open = undefined;
   }
 }
 

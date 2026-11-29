@@ -550,7 +550,7 @@ function PitchView({
                   </div>
                 </div>
               )}
-              <Row label="Wage room" value={`${formatUSD(preview.club.wageRoom)}/wk`} warn={wageOffer > preview.club.wageRoom} />
+              <Row label={preview.club.briefWage === preview.club.wageRoom ? 'Wage room (brief)' : 'Wage room'} value={`${formatUSD(preview.club.wageRoom)}/wk`} warn={wageOffer > preview.club.wageRoom} />
               {wageOffer > preview.club.wageRoom && preview.affordable && (
                 <div className="mt-1 text-[11px] text-alert-400">That offer is more than their wage room: the club may turn it down.</div>
               )}
@@ -801,7 +801,7 @@ function Verdict({ preview, wageOffer, deal }: { preview: Preview; wageOffer: nu
       tone: preview.fee > preview.club.transferBudget ? 'bad' : 'good',
     },
     {
-      text: `Wage ${formatUSD(wageOffer)}/wk · room ${formatUSD(preview.club.wageRoom)}/wk`,
+      text: `Wage ${formatUSD(wageOffer)}/wk · ${preview.club.briefWage === preview.club.wageRoom ? 'brief allows' : 'room'} ${formatUSD(preview.club.wageRoom)}/wk`,
       tone: wageOffer > preview.club.wageRoom ? 'bad' : 'good',
     },
     { text: `Coach: ${READ[read].label.toLowerCase()}`, tone: read === 'good' ? 'good' : read === 'long-shot' ? 'bad' : 'warn' },

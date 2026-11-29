@@ -863,6 +863,8 @@ export interface PitchPreview {
     acceptsProspects: 'never' | 'prodigies' | 'yes';
     transferBudget: USD;
     wageRoom: USD;
+    /** The wage a discussed brief for this position allows, which the club will pay even past its usual room. */
+    briefWage?: USD;
   };
   positions: Position[];
   position: Position;
@@ -966,6 +968,8 @@ export interface PlacementView {
   /** Match bonuses by kind: playing, goals and assists, keeping them out. */
   earnings: { appearance: number; goals: number; cleanSheets: number };
   matchTotal: USD;
+  /** Signed from an open pitch: no match bonuses until the club takes you on. */
+  open?: boolean;
   active: boolean;
   endReason?: string;
   stats?: StatLine;
